@@ -2,6 +2,7 @@
 
 ## Unreleased – Single-File Edition
 
+- Fixed dark mode: the resume template thumbnails and resume preview panel no longer stay light grey, the page background behind the content is dark at every scroll position, and switching theme or colours in one window updates other open windows.
 This repository started as a copy of the PWA edition ([aipoweredsolutions/Job-Application-Tracker](https://github.com/aipoweredsolutions/Job-Application-Tracker)) at commit `b76eddb`, then became a single HTML file.
 
 - The whole app is now one file, `JobTrack-Pro.html`, that opens from disk with a double-click. No server, install or internet.
@@ -11,7 +12,7 @@ This repository started as a copy of the PWA edition ([aipoweredsolutions/Job-Ap
 - Privacy Policy and Terms moved inside the app (`#/privacy`, `#/terms`), reworded for a local file: no hosting logs, and updates are made by replacing the file.
 - Settings: "Install & offline" replaced by "This file & your data", which shows the open file and explains where data is stored and how moving the file affects it.
 - Removed: service worker, web app manifest, install button, update prompt, online/offline indicator, landing page, Back to home link, PNG icons, landing screenshots and the old `package.js`, `stamp.js`, `serve.js` and `make-icons.js` tools.
-- Source moved to `src/`. Browser tests now run against the file opened with `file://`; new suite `08-single-file.js` checks the release file. 191 checks pass.
+- Source moved to `src/`. Browser tests now run against the file opened with `file://`; new suite `08-single-file.js` checks the release file.
 
 ### Inherited from the PWA edition
 

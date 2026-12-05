@@ -193,6 +193,8 @@ function bindGlobal() {
     else if (e.key === 'n') { e.preventDefault(); actions.newApp(); }
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { applyTheme(); updateThemeBtn(); });
+  // Keep other open windows of the app in step when the theme or colours change in one of them.
+  window.addEventListener('storage', (e) => { if (e.key === 'jt_theme' || e.key === 'jt_palette') { applyTheme(); updateThemeBtn(); } });
 }
 
 function updateThemeBtn() {

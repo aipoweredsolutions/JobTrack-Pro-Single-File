@@ -145,6 +145,31 @@ async (page) => {
     await page.click('[data-action=paletteReset]');
     await page.waitForTimeout(150);
     ok(await page.evaluate(() => !localStorage.getItem('jt_palette') && getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#9d8fff'), 'colours: reset restores default dark accent');
+    // Dark mode must darken every background behind the content, including the resume panels.
+    const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+    const bgs = await page.evaluate(() => ({ html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor }));
+    ok(lum(bgs.html) < 0.2 && lum(bgs.body) < 0.2, 'dark mode: page background behind the content is dark (' + bgs.html + ', ' + bgs.body + ')');
+    await page.evaluate(() => { location.hash = '#/resumes'; });
+    await page.waitForSelector('.rt-thumb');
+    const thumb = await page.evaluate(() => getComputedStyle(document.querySelector('.rt-thumb')).backgroundColor);
+    ok(lum(thumb) < 0.2, 'dark mode: resume template thumbnails sit on a dark panel (' + thumb + ')');
+    if (await page.locator('[data-action=previewResume]').count()) {
+      await page.locator('[data-action=previewResume]').first().click();
+      await page.waitForSelector('#modal .resume-preview');
+      const pv = await page.evaluate(() => getComputedStyle(document.querySelector('#modal .resume-preview')).backgroundColor);
+      ok(lum(pv) < 0.2, 'dark mode: resume preview panel is dark (' + pv + ')');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#modal').open);
+    }
+    // A theme change in one window updates other open windows of the app.
+    const other = await page.context().newPage();
+    await other.goto(page.url()); await other.waitForSelector('body[data-ready]');
+    await other.click('#themeBtn');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 3000 }).catch(() => {});
+    ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'theme: switching in another window updates this window');
+    await other.close();
+    await page.evaluate(() => { location.hash = '#/settings'; });
+    await page.waitForSelector('[data-action=theme][data-v=light]');
     await page.click('[data-action=theme][data-v=light]');
 
     // .ics export
