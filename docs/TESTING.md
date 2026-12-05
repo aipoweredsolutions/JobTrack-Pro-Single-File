@@ -1,8 +1,8 @@
-# JobTrack Pro – Testing Checklist
+# JobTrack Pro (Single-File Edition) – Testing Checklist
 
 ## Reproducible browser test command
 
-The fixtures run in headless Chromium through Playwright. From the repository root, install the pinned development dependency and browser once, then run every suite:
+The fixtures run in headless Chromium through Playwright, against the built file opened straight from disk (`file://`). From the repository root, install the development dependencies and browser once, then run every suite:
 
 ```bash
 npm install
@@ -10,7 +10,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Run a single suite with `npm run test:e2e -- 05-landing-backup`. The runner serves the repository from an in-memory same-origin route at `http://localhost:8123`, so service workers can be exercised without a separately running server. The test files are still usable in Kiro's browser harness too.
+`npm run test:e2e` first builds `JobTrack-Pro.html` and a test copy, `dist/JobTrack-Pro.test.html`. The test copy is identical except that it exposes internal modules as `window.__jt`, because a bundled single file has no importable modules. Suite `08-single-file.js` checks the real release file, including that the test hooks are absent. Run a single suite with `npm run test:e2e -- 05-legal-backup`.
 
 ## Automated end-to-end tests
 
@@ -18,17 +18,17 @@ Run a single suite with `npm run test:e2e -- 05-landing-backup`. The runner serv
 |---|---|---|
 | `01-workflow.js` | First-launch welcome, guided wizard with validation, detail page, edit with validation, status change with note, activity log, interview prefill and auto-advance, follow-up template fill, dashboard counts, duplicate, archive, delete, search, IndexedDB persistence, no console errors | 28 / 28 pass |
 | `02-features.js` | Sample data, dashboard figures cross-checked against raw IndexedDB, every route renders, filters, sort, card view, drill-down links, pipeline drag-and-drop and "Move to" menu, calendar month navigation and opening events, career events, overdue follow-ups, reports, CSV export, JSON backup, duplicate-only import, clear-all, full restore | 41 / 41 pass |
-| `03-offline-import.js` | Merge never overwrites, content-based duplicate detection, invalid and orphan records skipped, rejection of non-backup files, document file storage, reload and download, full precache (47 local files including landing screenshots and Resume Builder), offline reload, offline indicator, offline navigation, offline cold start, offline create persisting across reload, recovery when back online | 20 / 20 pass |
+| `03-offline-import.js` | Merge never overwrites, content-based duplicate detection, invalid and orphan records skipped, rejection of non-backup files, document file storage, reload and download, the browser's content security policy blocks an outside request (`connect-src` violation), every page and a deep link work with the network switched off, a record created with no internet persists across reload, zero network requests, no online indicator, install button or home link | 20 / 20 pass |
 | `04-modules.js` | Notes (STAR template, pin, search, category, edit, delete), companies (auto-list, research, validation), templates (fill incl. user name, bracket reminder, edit, create, delete, restore defaults), goals, status workflow editor (rename, add, reorder, delete blocked when in use), salary per currency, theme persistence, light/dark colour accent presets and custom colours, visible primary-button, page-background and sidebar palette application, status-colour isolation, reset and reload persistence, `.ics` export, document references and type filter, keyboard shortcuts, removing sample data while keeping user data | 40 / 40 pass |
-| `05-landing-backup.js` | Landing page sections and tagline, removal of pricing links and copy, app links, explicit dashboard navigation and top-bar-only Back to home navigation, support email from `site-config.js`, Terms and Privacy filled in, "Try with sample data" opens the app with demo data, "Open my dashboard" for returning users, backup reminder rules (sample data only, brand-new data, never backed up, snooze survives reload, Back up now, no changes since backup, stale with changes, off and 14-day settings), precache list, landing and legal pages offline | 38 / 38 pass |
+| `05-legal-backup.js` | In-app Terms and Privacy filled in from `site-config.js` (seller, country, refund period, contact), Terms describe updating by replacing the file, Settings links to the legal pages and support email, Settings explains where data is stored and shows the open file, no links to separate HTML pages, `?demo=1` loads sample data and skips the welcome, no Back to home link, backup reminder rules (sample data only, brand-new data, never backed up, snooze survives reload, Back up now, no changes since backup, stale with changes, off and 14-day settings) | 22 / 22 pass |
 | `06-resume.js` | Empty state, template gallery with six templates, ATS layout checks for every template (single column, no tables/images/flex/grid/floats, standard headings, one h1, real bullets), "Use template" preselection, create resume with repeatable experience and education, validation, all resume fields, Classic template selection, bullet rendering, template switch from preview saves, plain-text and HTML export, print and print-media output, cleanup, duplicate, delete, reload persistence, JSON backup inclusion | 27 / 27 pass |
 | `07-migration.js` | Existing v1 IndexedDB upgrades additively to v2, resumes store created, existing application preserved and visible | 4 / 4 pass |
-| Service worker update (manual script) | New version installs and waits, the "Update now" prompt appears, the update applies and reloads, the old cache is deleted, and data is unchanged (16 applications before and after) | Pass |
-| Responsive check | 390 px and 1280–1440 px: no page-level horizontal scrolling on any route, mobile nav opens and closes, menu button hidden on desktop | Pass |
+| `08-single-file.js` | Release `JobTrack-Pro.html`: all code and styles inline (3 inline scripts, no external files), strict CSP with script hashes and `connect-src 'none'`, no test hooks, inline logo renders, welcome explains the single file, a renamed copy in another folder shows the same data in Chromium, Settings shows the open file, zero network requests, no errors or CSP violations | 9 / 9 pass |
+| **Total** | | **191 / 191 pass** |
 
 ## Manual QA checklist
 
-Tick each item on every release, in Chrome and Edge at minimum, plus Safari and Firefox if available.
+Tick each item on every release, opening `JobTrack-Pro.html` by double-clicking it, in Chrome and Edge at minimum. Firefox and Safari have **not** been tested automatically, so check them by hand before claiming support.
 
 ### Applications
 - [ ] Add an application via **Add application** and via **Guided add**
@@ -74,14 +74,10 @@ Tick each item on every release, in Chrome and Edge at minimum, plus Safari and 
 - [ ] Export a backup and confirm the resume is included
 - [ ] Confirm an existing v1 database upgrades without losing applications
 
-### Landing page and selling
-- [ ] With your real `js/site-config.js`: the landing page shows no Pricing link or pricing text, the hero links to Dashboard, support and legal details are correct, and the footer shows your support email.
-- [ ] Privacy and Terms show your business name, country and contact.
-- [ ] "Try with sample data" opens the app filled with sample data. The app has a single Back to home control in the top bar; no lower Home/Back to home links remain.
-- [ ] If you use `appUrl: ''`, build the actual public artifact with `node tools/package.js --mode landing --release`. Confirm `dist/jobtrack-pro-landing/` has no `app.html`, `sw.js`, manifest or application JavaScript.
-- [ ] Build the buyer deployment separately with `node tools/package.js --mode full --release`; upload `dist/jobtrack-pro-full/` only to the buyer app URL.
-- [ ] Share the URL in a messaging app and check the preview image and text.
-- [ ] Run `npm run test:e2e`, then build the appropriate release artifact with `node tools/package.js --mode <full|landing> --release`, upload it, and repeat the offline checks on the live URL.
+### Seller details and legal pages
+- [ ] With your real `src/js/site-config.js`, run `npm run build`. The in-app Privacy and Terms (sidebar footer) show your business name, country, refund period and contact.
+- [ ] Settings > About & privacy shows your support email.
+- [ ] Replace "the copyright holder of JobTrack Pro" in `LICENSE.md` with the same name.
 
 ### Data and backup
 - [ ] Backup reminder: after a day with your own data, the banner appears. **Remind me tomorrow** hides it until the next day. **Back up now** downloads a file and hides it. Settings > Backup reminder can change the interval or turn it off.
@@ -92,14 +88,15 @@ Tick each item on every release, in Chrome and Edge at minimum, plus Safari and 
 - [ ] Delete all data. Typing DELETE is required, and the app returns to its first-run state.
 - [ ] Remove sample data. Only sample records are deleted.
 
-### PWA and offline
-- [ ] First online visit: **Settings > Install & offline** shows "Ready. Works without internet"
-- [ ] Install on desktop Chrome or Edge. The app opens in its own window.
-- [ ] Install on Android (Chrome) and iOS (Safari, Add to Home Screen)
-- [ ] Turn on airplane mode. The app opens, every page works, add, edit and delete work, and the indicator shows **Offline**.
-- [ ] Close and reopen the browser, then restart the device. The data is still there.
-- [ ] Deploy a change (run `node tools/stamp.js`) and reopen. The update prompt appears, "Update now" reloads, and the data is unchanged.
-- [ ] DevTools > Network: no requests to other origins
+### Single file
+- [ ] Copy `JobTrack-Pro.html` to Documents and double-click it. It opens with no errors.
+- [ ] Turn off Wi-Fi. Every page works, and add, edit and delete work.
+- [ ] Close and reopen the browser, then restart the computer. The data is still there.
+- [ ] Rename the file and move it to another folder. Chrome and Edge still show the data. In Firefox and Safari, note what happens and make sure the docs match.
+- [ ] Open the file in a second browser. It starts empty. Restoring a backup brings the data across.
+- [ ] Replace the file with a newer build in the same place. The data is unchanged.
+- [ ] Settings > This file & your data shows the right file path.
+- [ ] DevTools > Network: no requests at all.
 
 ### Accessibility
 - [ ] Every action works with the keyboard alone (Tab, Enter, Space, Esc). Focus is visible.
@@ -107,6 +104,7 @@ Tick each item on every release, in Chrome and Edge at minimum, plus Safari and 
 - [ ] Respects `prefers-reduced-motion` and `prefers-color-scheme`.
 
 ## Browser-specific notes
-- **Chromium:** fully supported. Notes on testing: `navigator.onLine` can stay `true` when the network is emulated as offline, so the app also checks connectivity with a request. Synthetic drag tests should dispatch drag events on the exact card element.
-- **Safari:** storage may be cleared after several weeks of non-use unless the app is installed to the Home Screen. `beforeinstallprompt` is not supported, so the in-app Install button is hidden. Users install via Share.
-- **Firefox desktop:** no PWA install. Everything else works.
+- **Chromium (Chrome, Edge, Brave, Opera):** fully tested. All local files share one storage area, so moved or renamed copies of the file see the same data. Synthetic drag tests should dispatch drag events on the exact card element.
+- **Firefox:** not tested automatically (the test sandbox couldn't run Firefox). Storage for local files may be tied to the file's location.
+- **Safari:** not tested. Safari is the strictest about storage for local files and may clear it after a period of non-use.
+- **Mobile browsers:** opening local HTML files is unreliable. Not supported in this edition.

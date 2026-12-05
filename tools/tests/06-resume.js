@@ -6,16 +6,14 @@ async (page) => {
   page.on('pageerror', (e) => errs.push(e.message));
   const closed = () => page.waitForFunction(() => !document.querySelector('#modal').open);
   try {
-    await page.goto('http://localhost:8123/app.html');
+    await page.goto(__APP__);
     await page.evaluate(async () => {
-      for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-      for (const k of await caches.keys()) await caches.delete(k);
       localStorage.clear();
       await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; });
     });
     await page.reload(); await page.waitForSelector('body[data-ready]');
     await page.click('#modal [data-close]');
-    await page.goto('http://localhost:8123/app.html#/resumes');
+    await page.goto(__APP__ + '#/resumes');
     await page.waitForTimeout(200);
     ok((await page.textContent('#view')).includes('Create your first resume'), 'resume: empty state');
     ok(await page.locator('.rt-card').count() === 6, 'templates: gallery shows six templates');
@@ -86,7 +84,7 @@ async (page) => {
     await page.selectOption('#previewTpl', 'professional');
     await page.waitForSelector('#modal .resume-sheet.tpl-professional');
     await page.waitForTimeout(300);
-    ok(await page.evaluate(async () => (await import('/js/store.js')).state.resumes[0].template === 'professional'), 'templates: switching in preview saves the template');
+    ok(await page.evaluate(async () => window.__jt.store.state.resumes[0].template === 'professional'), 'templates: switching in preview saves the template');
     ok((await page.textContent('.resume-card')).includes('Professional template'), 'templates: card shows the new template');
     await page.evaluate(() => { window.__blobs = []; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blobs.push(b); return orig.call(URL, b); }; });
     await page.click('#modal [data-action=downloadResumeText]');
@@ -120,7 +118,7 @@ async (page) => {
     await page.reload(); await page.waitForSelector('body[data-ready]');
     ok(await page.locator('.resume-card').count() === 1, 'resume: persists after reload');
     const backup = await page.evaluate(async () => {
-      const b = await import('/js/backup.js');
+      const b = window.__jt.backup;
       const data = await b.buildBackup({ includeFiles: false });
       return { count: data.counts.resumes, name: data.data.resumes[0]?.name };
     });

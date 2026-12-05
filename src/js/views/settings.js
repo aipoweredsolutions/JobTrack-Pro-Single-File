@@ -3,7 +3,7 @@ import { esc, $, fmtBytes, fmtDateTime, uid } from '../util.js';
 import { icon } from '../icons.js';
 import { KINDS, DEFAULT_STATUSES, APP_VERSION } from '../constants.js';
 import { field, opts, formModal, openModal, closeModal, confirmBox, toast, pageHeader, readForm } from '../ui.js';
-import { actions, changes, prefs, setTheme, getPalette, setPalette, resetPalette, PALETTE_PRESETS, pwa, rerender, go } from '../core.js';
+import { actions, changes, prefs, setTheme, getPalette, setPalette, resetPalette, PALETTE_PRESETS, rerender, go } from '../core.js';
 import { exportBackup, parseBackup, analyzeImport, applyImport, exportApplicationsCSV, clearEverything, STORE_LABELS } from '../backup.js';
 import { loadDemo, removeDemo, demoCounts } from '../seed.js';
 import { notificationNotice } from './followups.js';
@@ -36,8 +36,7 @@ export function render() {
   const palette = getPalette();
   const demo = demoCounts();
   const demoN = Object.values(demo).reduce((a, b) => a + b, 0);
-  const sw = 'serviceWorker' in navigator;
-  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const fromDisk = location.protocol === 'file:';
   return `${pageHeader('Settings', 'Preferences, backup and app information.')}
   <div class="settings-grid">
   <section class="card"><h2>Profile & appearance</h2>
@@ -57,20 +56,20 @@ export function render() {
     <div class="field"><label>Application goals</label><p class="small muted">${s.weeklyGoal} per week · ${s.monthlyGoal} per month</p><button class="btn btn-sm" data-action="editGoals">Edit goals</button></div>
   </section>
 
-  <section class="card" id="install"><h2>Install & offline</h2>
+  <section class="card" id="install"><h2>This file & your data</h2>
     <ul class="status-list">
-      <li><span>Connection</span>${badge(!!document.querySelector('#conn.on'), 'Online', 'Offline')}</li>
-      <li><span>Offline support</span>${badge(sw && !!navigator.serviceWorker.controller, 'Ready. Works without internet', sw ? 'Reload once to finish setup' : 'Not supported in this browser')}</li>
-      <li><span>Installed app</span>${badge(installed, 'Running as installed app', 'Running in the browser')}</li>
+      <li><span>Running from</span><b>${fromDisk ? 'A file on this computer' : 'A web address'}</b></li>
+      <li><span>Internet needed</span><b>No</b></li>
       <li><span>Version</span><b>${APP_VERSION}</b></li></ul>
-    <div class="btn-row">${pwa.deferred ? `<button class="btn btn-primary" data-action="installApp">${icon('download', 18)} Install JobTrack Pro</button>` : ''}
-      <button class="btn" data-action="checkUpdate">${icon('refresh', 18)} Check for updates</button></div>
-    <details class="how"><summary>How to install</summary>
-      <p><b>Chrome / Edge (desktop):</b> click the install icon in the address bar, or the menu > “Install JobTrack Pro”.<br>
-      <b>Android (Chrome):</b> menu > “Install app” / “Add to Home screen”.<br>
-      <b>iPhone / iPad (Safari):</b> Share > “Add to Home Screen”.<br>
-      <b>Firefox desktop</b> does not install web apps, but JobTrack Pro still works offline in a tab.</p></details>
-    <p class="small muted"><b>Your data lives on this device.</b> It is stored in this browser's local database and is not synchronised across devices. To move to another device, export a backup and import it there.</p>
+    ${fromDisk ? `<p class="small muted file-path" title="${esc(decodeURIComponent(location.pathname))}">File: <code>${esc(decodeURIComponent(location.pathname))}</code></p>` : ''}
+    <p class="small muted"><b>Your data is not inside the HTML file.</b> It is saved in this browser's storage on this computer. Keep the file in one folder and open it in the same browser each time. In some browsers, moving or renaming the file, or opening it in another browser, shows an empty app. Your data is not deleted, but you need to go back to the original file, or restore a backup.</p>
+    <details class="how"><summary>How to open JobTrack Pro quickly</summary>
+      <p>Double-click the file, or drag it into a browser window. Bookmark the page once it opens.<br>
+      <b>Chrome / Edge:</b> recommended, and fully tested.<br>
+      <b>Firefox:</b> should work, but has not been fully tested. Keep the file in the same place and back up often.<br>
+      <b>Safari:</b> may clear data for local files after a period of not using them, so back up often.<br>
+      <b>Phones and tablets:</b> opening local HTML files is unreliable. Use a computer.</p></details>
+    <p class="small muted"><b>Updating:</b> replace the old file with a new version in the same folder, with the same name. Take a backup first.</p>
   </section>
 
   <section class="card span-2"><h2>Status workflow</h2><p class="muted small">Rename, recolour, reorder or add statuses. “Meaning” tells the analytics how to count each status (for example, which ones count as interviews or offers).</p>
@@ -104,8 +103,8 @@ export function render() {
     <button class="btn btn-danger" data-action="clearAll">${icon('trash', 18)} Delete all my data…</button></section>
 
   <section class="card span-2"><h2>About & privacy</h2><p>JobTrack Pro ${APP_VERSION} · Take Control of Your Job Search.</p>
-    <p class="muted small">No account, no tracking, no analytics, no servers. All of your information stays in your browser on this device. The app makes no network requests for its core features, so it works fully offline once installed.</p>
-    <p class="small"><a href="./">About JobTrack Pro</a> · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a>${window.JOBTRACK_SITE?.supportEmail ? ` · <a href="mailto:${esc(window.JOBTRACK_SITE.supportEmail)}">Contact support</a>` : ''}</p></section>
+    <p class="muted small">No account, no tracking, no analytics, no servers. All of your information stays in your browser on this device. The app makes no network requests and blocks connections to other websites, so it works without internet.</p>
+    <p class="small"><a href="#/privacy">Privacy Policy</a> · <a href="#/terms">Terms of Use</a>${window.JOBTRACK_SITE?.supportEmail ? ` · <a href="mailto:${esc(window.JOBTRACK_SITE.supportEmail)}">Contact support</a>` : ''}</p></section>
   </div>`;
 }
 export const title = 'Settings';
@@ -160,30 +159,9 @@ actions.theme = (el) => { setTheme(el.dataset.v); rerender(); };
 actions.focusImport = () => $('#importFile').click();
 actions.persist = async () => {
   const ok = await navigator.storage.persist();
-  toast(ok ? 'Your data is now protected from automatic cleanup.' : 'The browser declined. Installing the app often helps.', ok ? 'success' : 'info');
+  toast(ok ? 'Your data is now protected from automatic cleanup.' : 'The browser declined. Back up regularly, and avoid clearing browser data.', ok ? 'success' : 'info');
   mount();
 };
-actions.installApp = async () => {
-  if (!pwa.deferred) return;
-  pwa.deferred.prompt();
-  const r = await pwa.deferred.userChoice;
-  if (r.outcome === 'accepted') toast('Installing JobTrack Pro…', 'info');
-  pwa.deferred = null;
-  rerender();
-};
-actions.checkUpdate = async () => {
-  if (!('serviceWorker' in navigator)) return toast('Updates are handled by your browser in this environment.', 'info');
-  try {
-    const reg = await navigator.serviceWorker.getRegistration();
-    if (!reg) return toast('Offline support is not active yet. Reload the page.', 'info');
-    await reg.update();
-    if (!reg.installing && !reg.waiting) toast('You are on the latest version.');
-    else toast('An update is downloading…', 'info');
-  } catch {
-    toast('Could not check for updates. Are you offline?', 'error');
-  }
-};
-
 // ---- Backup -------------------------------------------------------------------
 actions.exportJSON = async () => {
   try {

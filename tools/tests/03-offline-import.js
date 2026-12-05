@@ -1,4 +1,4 @@
-// Playwright E2E: import merge never overwrites, duplicate detection, documents in IndexedDB, offline shell + CRUD, update flow.
+// Playwright E2E: import merge never overwrites, duplicate detection, documents in IndexedDB, no network and no internet.
 async (page) => {
   // __WRAPPED__
   const __log = [];
@@ -10,18 +10,9 @@ async (page) => {
   const closed = () => page.waitForFunction(() => !document.querySelector('#modal').open);
   const ctx = page.context();
   await ctx.setOffline(false);
-  const NET = { online: true };
-  const ROOT = globalThis.__JOBTRACK_ROOT__ || '/projects/sandbox/Job-Application-Tracker';
-  const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png' };
-  await ctx.unrouteAll();
-  await ctx.route('http://localhost:8123/**', async (route) => {
-    if (!NET.online) return route.abort('internetdisconnected');
-    let p = route.request().url().replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0];
-    if (p.endsWith('/')) p += 'index.html';
-    try { await route.fulfill({ path: ROOT + decodeURIComponent(p), headers: { 'content-type': types[p.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' } }); }
-    catch { await route.fulfill({ status: 404, body: 'not found' }); }
-  });
-  await page.goto('http://localhost:8123/app.html');
+  const net = [];
+  page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) net.push(r.url()); });
+  await page.goto(__APP__);
   await page.evaluate(async () => { localStorage.clear(); await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; }); });
   await page.reload();
   await page.waitForSelector('body[data-ready]');
@@ -43,7 +34,7 @@ async (page) => {
     const f = new File([JSON.stringify(backup)], 'merge.json', { type: 'application/json' });
     return { victimId: victim.id, victimTitle: victim.title, count: apps.length, json: JSON.stringify(backup) };
   });
-  await page.goto('http://localhost:8123/app.html#/settings');
+  await page.goto(__APP__ + '#/settings');
   await page.evaluate((json) => {
     const input = document.querySelector('#importFile');
     const dt = new DataTransfer();
@@ -78,7 +69,7 @@ async (page) => {
   ok((await page.textContent('#toasts')).includes('not a JobTrack Pro backup'), 'invalid backup rejected with message');
 
   // ---------- Documents with stored file ----------
-  await page.goto('http://localhost:8123/app.html#/documents');
+  await page.goto(__APP__ + '#/documents');
   await page.click('.page-actions [data-action=addDocument]');
   await page.evaluate(() => {
     const dt = new DataTransfer();
@@ -100,46 +91,35 @@ async (page) => {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('tr:has-text("My Resume") [data-action=downloadDocument]')]);
   ok(dl.suggestedFilename() === 'My Resume.pdf', 'stored file downloadable');
 
-  // ---------- Offline ----------
-  await page.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); });
-  await page.reload(); await page.waitForSelector('body[data-ready]');
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
-  await page.waitForFunction(async () => { const k = await caches.keys(); return k.length === 1; });
-  const cached = await page.evaluate(async () => { const k = await caches.keys(); const c = await caches.open(k[0]); return { keys: k, n: (await c.keys()).length }; });
-  log.push('INFO caches ' + JSON.stringify(cached));
-  ok(cached.n >= 30, 'all assets precached');
-  // go offline: both browser offline and our fake server down
-  NET.online = false;
+  // ---------- Single file: no network at all ----------
+  const blocked = await page.evaluate(() => new Promise((res) => {
+    document.addEventListener('securitypolicyviolation', (e) => res(e.effectiveDirective), { once: true });
+    fetch('https://example.com/x').catch(() => {});
+    setTimeout(() => res('not blocked by policy'), 3000);
+  }));
+  ok(blocked === 'connect-src', 'content security policy blocks requests to other websites: ' + blocked);
   await ctx.setOffline(true);
   await page.reload(); await page.waitForSelector('body[data-ready]', { timeout: 10000 });
-  await page.waitForTimeout(300);
-  ok((await page.textContent('#conn')).includes('Offline'), 'offline indicator shown');
-  for (const r of ['applications', 'calendar', 'reports', 'pipeline', 'settings']) {
-    await page.goto('http://localhost:8123/app.html#/' + r);
+  for (const r of ['applications', 'calendar', 'reports', 'pipeline', 'resumes', 'settings']) {
+    await page.goto(__APP__ + '#/' + r);
     await page.waitForTimeout(150);
-    ok(!(await page.textContent('#view')).includes('went wrong'), 'offline navigation: ' + r);
+    ok(!(await page.textContent('#view')).includes('went wrong'), 'no internet: ' + r);
   }
-  // Offline deep link (fresh navigation to a hash route)
-  await page.goto('http://localhost:8123/app.html?source=pwa#/followups');
+  await page.goto(__APP__ + '#/followups');
   await page.waitForSelector('body[data-ready]');
-  ok((await page.textContent('h1')) === 'Follow-ups', 'offline cold start via start_url');
-  // Offline CRUD
+  ok((await page.textContent('h1')) === 'Follow-ups', 'no internet: deep link opens');
   await page.click('#addBtn');
   await page.fill('#f_title', 'Offline Created Role');
   await page.fill('#f_company', 'Airplane Mode Ltd');
   await page.click('#modal [type=submit]');
   await closed();
   await page.reload(); await page.waitForSelector('body[data-ready]');
-  await page.goto('http://localhost:8123/app.html#/applications?q=Airplane');
+  await page.goto(__APP__ + '#/applications?q=Airplane');
   await page.waitForTimeout(200);
-  ok((await page.textContent('#appResults')).includes('Offline Created Role'), 'offline create persisted across reload');
-  // Back online
+  ok((await page.textContent('#appResults')).includes('Offline Created Role'), 'no internet: new record persists across reload');
   await ctx.setOffline(false);
-  NET.online = true;
-  await page.waitForTimeout(11000);
-  ok((await page.textContent('#conn')).includes('Online'), 'online indicator restored');
-  const sw = await page.evaluate(() => !!navigator.serviceWorker.controller);
-  ok(sw, 'page controlled by service worker');
+  ok(net.length === 0, 'the file made no network requests: ' + net.slice(0, 3).join(', '));
+  ok(await page.locator('#conn, #installBtn, #homeLink').count() === 0, 'no online indicator, install button or home link');
   ok(errs.length === 0, 'no page errors: ' + errs.join(' / '));
   return log.join('\n');
   } catch (e) { return (typeof log !== 'undefined' ? '' : '') + 'ERROR: ' + e.message.split('\n')[0] + '\nAT STEP AFTER: ' + (globalThis.__last || '?'); }

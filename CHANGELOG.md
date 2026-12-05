@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## Unreleased – Single-File Edition
+
+This repository started as a copy of the PWA edition ([aipoweredsolutions/Job-Application-Tracker](https://github.com/aipoweredsolutions/Job-Application-Tracker)) at commit `b76eddb`, then became a single HTML file.
+
+- The whole app is now one file, `JobTrack-Pro.html`, that opens from disk with a double-click. No server, install or internet.
+- New build (`npm run build`, `tools/build.mjs`): esbuild bundles and minifies the modules; CSS, theme script, seller settings and logo are inlined.
+- Strict Content Security Policy: inline scripts allowed only by SHA-256 hash, `default-src 'none'` and `connect-src 'none'`, so the file cannot contact any website.
+- `npm run release` checks the seller details and writes a buyer ZIP (`JobTrack-Pro.html`, `START_HERE.md`, `LICENSE.md`).
+- Privacy Policy and Terms moved inside the app (`#/privacy`, `#/terms`), reworded for a local file: no hosting logs, and updates are made by replacing the file.
+- Settings: "Install & offline" replaced by "This file & your data", which shows the open file and explains where data is stored and how moving the file affects it.
+- Removed: service worker, web app manifest, install button, update prompt, online/offline indicator, landing page, Back to home link, PNG icons, landing screenshots and the old `package.js`, `stamp.js`, `serve.js` and `make-icons.js` tools.
+- Source moved to `src/`. Browser tests now run against the file opened with `file://`; new suite `08-single-file.js` checks the release file. 191 checks pass.
+
+### Inherited from the PWA edition
 
 - Removed the pricing section and all price/checkout UI from the landing page.
 - Landing calls to action now link directly to the dashboard.

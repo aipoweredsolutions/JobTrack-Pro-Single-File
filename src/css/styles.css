@@ -52,16 +52,9 @@ code { background: var(--accent-soft); padding: 1px 6px; border-radius: 6px; fon
 .side-foot p { display: flex; gap: 6px; margin-bottom: 4px; } .side-foot small { opacity: .7; }
 .main-col { flex: 1; margin-left: var(--side); min-width: 0; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 28px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-.home-link { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface); font-size: .86rem; font-weight: 700; text-decoration: none !important; white-space: nowrap; }
-.home-link:hover { background: var(--surface-2); color: var(--primary); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
-.home-link .ic { color: var(--accent); }
 .quick-search { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; width: min(380px, 100%); }
 .quick-search input { border: 0; background: none; padding: 9px 0; width: 100%; color: inherit; font: inherit; outline: none; }
 .quick-search:focus-within { outline: 3px solid var(--accent); }
-.conn { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; padding: 5px 11px; border-radius: 99px; }
-.conn.on { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); }
-.conn.off { background: color-mix(in srgb, var(--amber) 22%, transparent); color: #b36f00; }
-[data-theme=dark] .conn.off { color: #ffc25a; }
 .bell { position: relative; } .bell-count { position: absolute; top: -2px; right: -4px; margin: 0; }
 main { padding: 26px 28px 60px; max-width: 1400px; width: 100%; margin: 0 auto; outline: none; }
 .scrim { display: none; }
@@ -269,7 +262,6 @@ dialog.modal::backdrop { background: rgba(15,18,50,.55); backdrop-filter: blur(3
   .sidebar { transform: translateX(-100%); box-shadow: var(--shadow-lg); } .nav-open .sidebar { transform: none; }
   .scrim { display: block; position: fixed; inset: 0; background: rgba(10,12,40,.5); z-index: 35; opacity: 0; pointer-events: none; transition: opacity .25s; } .nav-open .scrim { opacity: 1; pointer-events: auto; } .nav-open { overflow: hidden; }
   .main-col { margin-left: 0; } .icon-btn.menu-btn { display: inline-grid; } .topbar { padding: 10px 14px; } main { padding: 18px 14px 80px; }
-  .conn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .conn { padding: 6px; }
   .settings-grid { grid-template-columns: 1fr; } .settings-grid .span-2 { grid-column: auto; }
 }
 @media (max-width: 640px) {
@@ -313,18 +305,8 @@ dialog.modal::backdrop { background: rgba(15,18,50,.55); backdrop-filter: blur(3
 .palette-preview em { margin-left: auto; color: var(--muted); font-style: normal; }
 @media (max-width: 640px) { .palette-presets { grid-template-columns: repeat(5, minmax(44px, 1fr)); } .palette-inputs { grid-template-columns: 1fr; } }
 
-/* Bidirectional navigation between the marketing page and the app. */
-@media (max-width: 900px) {
-  .home-link { flex: none; }
-}
-@media (max-width: 640px) {
-  .home-link { padding: 6px 9px; font-size: .82rem; }
-}
-
 @media (max-width: 640px) {
   .topbar { gap: 6px; padding-left: 10px; padding-right: 10px; }
-  .home-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  #installBtn { display: none; } /* installation remains available in Settings */
 }
 
 /* ---------- Resume builder ---------- */
@@ -378,3 +360,10 @@ body.printing-resume #resumePrint .resume-sheet { width: auto; min-height: 0; ma
 @media (max-width: 640px) {
   .resume-preview { padding: 10px; }
 }
+
+/* ---------- In-app Privacy and Terms ---------- */
+.legal-doc { max-width: 780px; line-height: 1.65; }
+.legal-doc h2 { font-size: 1.05rem; margin: 22px 0 6px; }
+.legal-doc h2:first-child { margin-top: 0; }
+.legal-doc p, .legal-doc ul { margin: 0 0 10px; }
+.file-path { overflow-wrap: anywhere; }

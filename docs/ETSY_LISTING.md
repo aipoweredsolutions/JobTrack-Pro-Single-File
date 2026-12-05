@@ -1,20 +1,18 @@
-# Etsy Listing Kit – JobTrack Pro
+# Etsy Listing Kit – JobTrack Pro (Single-File Edition)
 
 This file is for the seller. Adapt it to your shop voice and your actual refund and support policy.
 
 ## Product type and delivery
 
-Sell this as an **instant digital download of a browser-based job application tracker project**.
+Sell this as an **instant digital download: a job application tracker that runs from one HTML file**.
 
-The Etsy delivery file is built with:
+Build the delivery file with:
 
 ```bash
-node tools/package.js --mode etsy --release
+npm run release
 ```
 
-Upload `dist/jobtrack-pro-etsy-v1.0.0.zip` to the listing. The current package is under 1 MB. Etsy currently permits up to five digital files of up to 20 MB each per listing. See [Etsy's digital-listing help](https://help.etsy.com/hc/en-us/articles/115015628347-How-to-Manage-Your-Digital-Listings).
-
-> **Important buyer expectation:** This is not an App Store app or a one-click desktop download. The buyer receives the project files and must publish them to a static HTTPS host before using the PWA. The included `START_HERE.md` gives a no-code Netlify Drop path.
+Upload `dist/jobtrack-pro-single-file-v1.0.0.zip` to the listing. It is under 100 KB and contains `JobTrack-Pro.html`, `START_HERE.md` and `LICENSE.md`. Etsy currently permits up to five digital files of up to 20 MB each per listing. See [Etsy's digital-listing help](https://help.etsy.com/hc/en-us/articles/115015628347-How-to-Manage-Your-Digital-Listings).
 
 Etsy buyers cannot download digital purchases in the Etsy mobile app; they need Etsy in a mobile browser or on a computer. Put that reminder in your listing description and buyer note. Source: [Etsy digital-download help](https://help.etsy.com/hc/en-us/articles/115013328108-How-to-Download-a-Digital-Item).
 
@@ -22,7 +20,7 @@ Etsy requires the item to be made, designed, handpicked or sourced by the seller
 
 ## Suggested title
 
-**Job Application Tracker PWA | Offline Job Search Dashboard | Interview & Follow-Up Planner | Digital Download**
+**Job Application Tracker | Offline Job Search Dashboard | Resume Builder, Interview & Follow-Up Planner | Digital Download for PC & Mac**
 
 Confirm Etsy's current title and tag limits in Seller Help before publishing.
 
@@ -30,45 +28,40 @@ Confirm Etsy's current title and tag limits in Seller Help before publishing.
 
 ### Take control of your job search
 
-**JobTrack Pro** is a private, offline-first job application tracker you can install like an app on desktop or mobile.
+**JobTrack Pro** is a private job application tracker in a single file. Download it, double-click it, and it opens in your web browser. Nothing to install, no account, no subscription and no internet needed.
 
-Track every application, interview, deadline, follow-up, document and salary expectation in one organised dashboard. No account. No subscription. No cloud database. Your data stays in your browser on your own device.
+Track every application, interview, deadline, follow-up, document and salary expectation in one organised dashboard. Your data stays in your browser on your own computer.
 
 ### What you get
 
-- Full JobTrack Pro website and PWA project files
-- Modern dashboard with application, interview, offer and follow-up analytics
+- JobTrack Pro as one HTML file that opens with a double-click
+- Dashboard with application, interview, offer and follow-up analytics
 - Drag-and-drop job pipeline, calendar, interview workspace and follow-up reminders
 - Resume builder with six ATS-friendly, print-ready templates and plain-text export
 - 8 editable professional email templates
 - Salary tracker, company research, career notes, goals and reports
-- Local JSON backup and restore, CSV exports and printable reports
-- Light and dark mode, mobile layout and offline use
-- A `START_HERE.md` guide with no-code deployment instructions
+- Backup and restore, CSV exports and printable reports
+- Light and dark mode
+- A short `START_HERE.md` guide
 
 ### Please read before buying
 
-This is a **digital download of a web project**. It is not a native iPhone, Android, Windows or Mac app download.
-
-To use the PWA, you will upload the included folder to a static HTTPS host. The included guide explains the fastest free option, Netlify Drop. You do not need to maintain a server or database.
-
-- Works in current Chrome, Edge, Safari and Firefox
-- Installable on compatible browsers after hosting
-- Requires an initial internet connection and an HTTPS website
-- The app works offline after its first successful load
-- Your data is saved locally in your browser and is not synchronised across devices
+- For **Windows, Mac and Linux computers**. Chrome or Edge is recommended.
+- Not for phones or tablets: mobile browsers don't open downloaded HTML files reliably.
+- This is not an App Store app and does not install.
+- Your data is saved in your browser on your computer. It is not synchronised across devices. Use the built-in backup to move it.
 
 ### Digital delivery
 
-Etsy delivers the ZIP file after payment. Digital downloads are not available from the Etsy mobile app; please download through Etsy in a mobile browser or on a computer.
+Etsy delivers the ZIP file after payment. Digital downloads are not available from the Etsy mobile app; please download through Etsy in a web browser.
 
 ### Licence
 
-One personal-use licence per purchase. You may use the project for your own job search. You may not resell, redistribute, sublicense, share, or host it for others. See `LICENSE.md` and `terms.html` in the download.
+One personal-use licence per purchase. You may use JobTrack Pro for your own job search. You may not resell, redistribute, sublicense, share, or host it for others. See `LICENSE.md` and the Terms of Use inside the app.
 
 ### Support
 
-For installation help, contact: **[YOUR SUPPORT EMAIL]**
+For help, contact: **[YOUR SUPPORT EMAIL]**
 
 ### Refunds
 
@@ -76,27 +69,20 @@ For installation help, contact: **[YOUR SUPPORT EMAIL]**
 
 ## Suggested buyer note
 
-> Thank you for purchasing JobTrack Pro. Download the ZIP from Etsy in a web browser (downloads are not available in the Etsy app), unzip it, and open `START_HERE.md`. It explains the fastest free way to publish and install the app. For support, contact [YOUR SUPPORT EMAIL].
+> Thank you for purchasing JobTrack Pro. Download the ZIP from Etsy in a web browser (downloads are not available in the Etsy app) and unzip it. Move JobTrack-Pro.html to your Documents folder and double-click it. START_HERE.md explains how your data is saved and how to back it up. For support, contact [YOUR SUPPORT EMAIL].
 
-## Screenshot order
+## Screenshots
 
-Etsy lets sellers add multiple listing photos. Use the product screenshots in `assets/screens/` in this order:
+Take screenshots from the app with the sample data loaded: dashboard (light), pipeline, resume templates gallery and dashboard (dark).
 
-1. `dashboard-light.jpg` – main dashboard
-2. `pipeline.jpg` – visual pipeline
-3. `mobile.jpg` – mobile layout
-4. `dashboard-dark.jpg` – dark mode
-
-Add a first image in your preferred design tool that clearly says: **"DIGITAL DOWNLOAD · REQUIRES WEB HOSTING · NOT A NATIVE APP"**. This reduces avoidable refund requests.
+Add a first image that clearly says: **"DIGITAL DOWNLOAD · ONE FILE · OPENS IN YOUR BROWSER · FOR PC & MAC"**. This reduces avoidable refund requests.
 
 ## Pre-publish Etsy checklist
 
 - [ ] Confirm the current Etsy digital-item rules and file limits.
 - [ ] Confirm this is your original design and that you have rights to every asset.
-- [ ] Edit `js/site-config.js` with your legal seller details.
+- [ ] Fill in `src/js/site-config.js` with your legal seller details, and your name in `LICENSE.md`.
 - [ ] Replace the placeholders in this file's listing description, buyer note and refund section.
-- [ ] Run `npm run test:e2e`.
-- [ ] Run `node tools/package.js --mode etsy --release`.
+- [ ] Run `npm run test:e2e`, then `npm run release`.
 - [ ] Upload the generated ZIP; confirm Etsy accepts it.
 - [ ] Download your own listing from Etsy on a computer and follow `START_HERE.md` exactly.
-- [ ] Verify a live HTTPS deployment, offline refresh and install on at least one phone and one desktop browser.

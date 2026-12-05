@@ -6,13 +6,13 @@ async (page) => {
   page.on('pageerror', (e) => errs.push(e.message));
   const closed = () => page.waitForFunction(() => !document.querySelector('#modal').open);
   try {
-    await page.goto('http://localhost:8123/app.html');
-    await page.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); localStorage.clear(); await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; }); });
+    await page.goto(__APP__);
+    await page.evaluate(async () => { localStorage.clear(); await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; }); });
     await page.reload(); await page.waitForSelector('body[data-ready]');
     await page.click('#wDemo'); await page.waitForSelector('.stat-grid');
 
     // Notes: create STAR note (template prefill), search, pin, edit, delete
-    await page.goto('http://localhost:8123/app.html#/notes');
+    await page.goto(__APP__ + '#/notes');
     await page.click('.page-actions [data-action=newNote]');
     await page.selectOption('#f_category', 'STAR Examples');
     ok((await page.inputValue('#f_body')).includes('SITUATION'), 'notes: STAR template prefilled');
@@ -35,7 +35,7 @@ async (page) => {
     ok(!(await page.textContent('#noteList')).includes('(edited)'), 'notes: delete');
 
     // Companies: auto-listed from applications, create profile with research
-    await page.goto('http://localhost:8123/app.html#/companies');
+    await page.goto(__APP__ + '#/companies');
     const cards = await page.locator('.company-card').count();
     ok(cards >= 14, 'companies: auto-listed from applications (' + cards + ')');
     await page.click('.company-card:has-text("Lumen Learning Trust") [data-action=openCompany]');
@@ -48,10 +48,10 @@ async (page) => {
     ok((await page.textContent('.company-card:has-text("Lumen Learning Trust")')).includes('Education trust'), 'companies: research saved');
 
     // Templates: use (placeholders filled), edit, new, delete, restore defaults
-    await page.goto('http://localhost:8123/app.html#/settings');
+    await page.goto(__APP__ + '#/settings');
     await page.fill('#s_name', 'Alex Morgan'); await page.press('#s_name', 'Tab');
     await page.waitForTimeout(200);
-    await page.goto('http://localhost:8123/app.html#/templates');
+    await page.goto(__APP__ + '#/templates');
     ok(await page.locator('.tpl-card').count() === 8, 'templates: 8 defaults');
     await page.click('.tpl-card:has-text("Salary negotiation") [data-action=useTemplate]');
     await page.selectOption('#u_app', { label: 'Assistant Principal — Atlas Public Schools' });
@@ -75,7 +75,7 @@ async (page) => {
     ok(await page.locator('.tpl-card').count() === 8 && (await page.textContent('#view')).includes('Post-interview thank-you'), 'templates: delete + restore defaults');
 
     // Goals
-    await page.goto('http://localhost:8123/app.html#/dashboard');
+    await page.goto(__APP__ + '#/dashboard');
     await page.click('.card [data-action=editGoals]');
     await page.fill('#f_weeklyGoal', '0');
     await page.click('#modal [type=submit]');
@@ -85,12 +85,12 @@ async (page) => {
     ok((await page.textContent('.goal')).includes('/ 3'), 'goals: saved and shown');
 
     // Status workflow editor: rename (analytics keep working), add, block delete-in-use, delete unused, reorder
-    await page.goto('http://localhost:8123/app.html#/settings');
+    await page.goto(__APP__ + '#/settings');
     const nameInput = page.locator('.status-editor li').nth(2).locator('input[type=text]');
     await nameInput.fill('Submitted'); await nameInput.press('Tab'); await page.waitForTimeout(200);
-    await page.goto('http://localhost:8123/app.html#/pipeline');
+    await page.goto(__APP__ + '#/pipeline');
     ok((await page.textContent('.board')).includes('Submitted'), 'statuses: rename reflected in pipeline');
-    await page.goto('http://localhost:8123/app.html#/settings');
+    await page.goto(__APP__ + '#/settings');
     await page.click('[data-action=statusAdd]');
     await page.fill('#f_name', 'Reference check'); await page.selectOption('#f_kind', 'interview');
     await page.click('#modal [type=submit]'); await closed();
@@ -106,7 +106,7 @@ async (page) => {
     ok(await page.locator('.status-editor li').count() === 10, 'statuses: delete unused');
 
     // Salary tracker
-    await page.goto('http://localhost:8123/app.html#/salary');
+    await page.goto(__APP__ + '#/salary');
     const cur = await page.$$eval('.stack > .card h2', (h) => h.map((x) => x.textContent.split(' ')[0]));
     ok(cur.includes('USD') && cur.includes('GBP') && cur.includes('EUR') && cur.includes('CAD'), 'salary: grouped per currency ' + cur.join(','));
     ok((await page.textContent('#view')).includes('Offer $118,000'), 'salary: offer vs expectation shown');
@@ -119,7 +119,7 @@ async (page) => {
     await page.click('#themeBtn');
 
     // Accent palette: presets, independent light/dark custom colours, reload persistence and reset.
-    await page.goto('http://localhost:8123/app.html#/settings');
+    await page.goto(__APP__ + '#/settings');
     const appliedStatusColour = await page.locator('.status-editor li').nth(2).locator('input[type=color]').inputValue();
     await page.click('[data-action=palettePreset][data-v=ocean]');
     await page.waitForTimeout(200);
@@ -148,12 +148,12 @@ async (page) => {
     await page.click('[data-action=theme][data-v=light]');
 
     // .ics export
-    await page.goto('http://localhost:8123/app.html#/calendar');
+    await page.goto(__APP__ + '#/calendar');
     const [ics] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=exportICS]')]);
     ok(ics.suggestedFilename() === 'jobtrack-calendar.ics', 'calendar: .ics export');
 
     // Document reference only + link from application detail
-    await page.goto('http://localhost:8123/app.html#/documents');
+    await page.goto(__APP__ + '#/documents');
     await page.click('.page-actions [data-action=addDocument]');
     await page.fill('#f_name', 'Certificate – AWS');
     await page.selectOption('#f_type', 'Certificate');
@@ -164,7 +164,7 @@ async (page) => {
     ok(await page.locator('#docRows tbody tr').count() === 1, 'documents: type filter');
 
     // Keyboard shortcuts
-    await page.goto('http://localhost:8123/app.html#/applications');
+    await page.goto(__APP__ + '#/applications');
     await page.waitForTimeout(200);
     await page.locator('body').click({ position: { x: 5, y: 300 } });
     await page.keyboard.press('/');
@@ -178,10 +178,10 @@ async (page) => {
     await page.click('#addBtn');
     await page.fill('#f_title', 'My Real Job'); await page.fill('#f_company', 'Real Co');
     await page.click('#modal [type=submit]'); await closed();
-    await page.goto('http://localhost:8123/app.html#/settings');
+    await page.goto(__APP__ + '#/settings');
     await page.click('[data-action=removeDemo]'); await page.click('#confirm-yes');
     await page.waitForTimeout(500);
-    const left = await page.evaluate(async () => (await import('/js/store.js')).state.applications.map((a) => a.title));
+    const left = await page.evaluate(async () => window.__jt.store.state.applications.map((a) => a.title));
     ok(left.length === 1 && left[0] === 'My Real Job', 'sample data removed, user data kept: ' + left.join(','));
     ok(errs.length === 0, 'no page errors: ' + errs.join(' / '));
   } catch (e) {

@@ -1,48 +1,51 @@
 # JobTrack Pro – Start Here
 
-Thank you for purchasing JobTrack Pro.
+Thank you for choosing JobTrack Pro.
 
-JobTrack Pro is a **browser-based Progressive Web App**, not a native App Store application. It works on Windows, Mac, Linux, Android and iPhone once it is hosted on an HTTPS website and opened once online.
+JobTrack Pro is **one file**: `JobTrack-Pro.html`. It runs in your web browser on your own computer. There is nothing to install, no account to create and no internet connection needed.
 
-## Important: do not double-click the HTML files
+## Open it
 
-Opening `index.html` directly from your Downloads folder will not work. Browsers block the app's scripts and offline installation on `file://` addresses.
+1. If you downloaded a ZIP, unzip it first. The app won't keep your data properly if you open it from inside a ZIP.
+2. Move `JobTrack-Pro.html` somewhere permanent, such as your **Documents** folder.
+3. Double-click it. It opens in your default browser. **Chrome or Edge is recommended.**
+4. Bookmark the page so you can open it again quickly.
 
-You need to publish the folder on a static HTTPS host first. No programming is required for the Netlify option below.
+## Important: where your data is saved
 
-## Fastest setup: Netlify Drop
+Your data is **not saved inside the HTML file**. It is saved in your browser's storage on this computer.
 
-1. Create a free account at https://app.netlify.com/drop.
-2. Unzip this download.
-3. Drag the **contents** of the `jobtrack-pro-etsy` folder onto the Netlify Drop page.
-4. Netlify gives you a private-looking `https://...netlify.app` address. Open it.
-5. In the app, click **Install app** in Chrome or Edge. On iPhone, use Safari's Share menu then **Add to Home Screen**.
-6. Open the app once while connected to the internet. After that, it works offline.
-
-Other static hosts such as Cloudflare Pages, GitHub Pages and Vercel also work. Upload the folder contents, not the outer ZIP.
+- Always open the file in the **same browser**. Each browser keeps its own separate data.
+- Keep the file in the **same folder with the same name**. In Chrome and Edge, moving it is fine. Other browsers may show an empty app if it moves. Your data is still there: move the file back, or restore a backup.
+- **Back up regularly** in **Settings > Data & backup > Download backup**. The app reminds you weekly by default.
+- Phones and tablets don't open local HTML files reliably. Use a Windows, Mac or Linux computer.
 
 ## First use
 
 - Choose **Add my first application** to start clean.
 - Or choose **Explore sample data**, then remove it in **Settings > Sample data** when you are ready.
-- Export a backup in **Settings > Data & backup**. Your data is stored only in the browser on the device you are using.
 
-## Moving to a new device
+## Moving to a new computer
 
-1. On the old device, export a JSON backup in Settings.
-2. Set up the app on the new device at an HTTPS address.
-3. Import the JSON backup in Settings. Use **Merge** to preserve anything already on the new device.
+1. On the old computer, download a backup in **Settings > Data & backup**.
+2. Copy `JobTrack-Pro.html` and the backup file to the new computer.
+3. Open the HTML file and use **Restore from backup**. Use **Merge** to keep anything already there.
 
-## What the purchase includes
+## Updating to a new version
 
-- The full JobTrack Pro website and app files
-- Landing, privacy and terms pages
-- PWA icons and offline functionality
+1. Download a backup first.
+2. Replace the old `JobTrack-Pro.html` with the new one, in the same folder and with the same name.
+3. Open it. Your data is unchanged.
+
+## What's included
+
+- The complete JobTrack Pro app in one HTML file: dashboard, applications, pipeline, interviews, follow-ups, calendar, documents, notes, companies, email templates, salary tracker and reports
 - Resume builder with six ATS-friendly templates (Modern, Classic, Professional, Executive, Minimal, Compact)
-- Sample data and documentation
+- Sample data, backup and restore, and CSV exports
+- Privacy Policy and Terms of Use, inside the app (sidebar > Privacy / Terms)
 
 ## Support and licence
 
-See `LICENSE.md`, `terms.html` and `privacy.html` in this package. The app is for your personal job search. It may not be resold, redistributed, sublicensed or hosted for other people.
+See `LICENSE.md` and the Terms of Use inside the app. The app is for your personal job search. It may not be resold, redistributed, sublicensed or hosted for other people.
 
-If you need help, contact the seller using the details provided in your Etsy order or listing.
+If you need help, contact the seller using the details provided with your purchase.

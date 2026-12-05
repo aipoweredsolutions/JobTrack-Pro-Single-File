@@ -106,8 +106,6 @@ export const go = (hash) => {
 };
 export const rerender = () => window.dispatchEvent(new Event('jt:rerender'));
 
-/** PWA install state shared between the shell and the settings page. */
-export const pwa = { deferred: null, installed: false, updateReady: null };
 
 export function applyTheme(mode = prefs.get('theme', 'system')) {
   const dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);

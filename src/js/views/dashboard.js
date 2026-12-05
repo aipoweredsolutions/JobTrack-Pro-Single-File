@@ -43,7 +43,7 @@ export function render() {
 
   if (!state.applications.length) {
     return `${head}<div class="card hero-empty"><div class="hero-art">${icon('rocket', 56)}</div>
-      <h2>Let’s set up your job search</h2><p class="muted">Track every application, interview and follow-up in one private place that works even offline. Add your first application, or explore with sample data you can remove with one click.</p>
+      <h2>Let’s set up your job search</h2><p class="muted">Track every application, interview and follow-up in one private file that works without internet. Add your first application, or explore with sample data you can remove with one click.</p>
       <div class="empty-actions"><button class="btn btn-primary btn-lg" data-action="wizard">${icon('rocket', 20)} Add my first application</button>
       ${state.settings.demoLoaded ? '' : `<button class="btn btn-lg" data-action="loadDemo">${icon('star', 20)} Explore with sample data</button>`}
       <a class="btn btn-lg btn-ghost" href="#/settings">Restore a backup</a></div></div>${quickStart()}`;

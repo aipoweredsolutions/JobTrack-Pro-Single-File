@@ -9,8 +9,8 @@ async (page) => {
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   const closed = () => page.waitForFunction(() => !document.querySelector('#modal').open);
-  await page.goto('http://localhost:8123/app.html');
-  await page.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); localStorage.clear(); await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; }); });
+  await page.goto(__APP__);
+  await page.evaluate(async () => { localStorage.clear(); await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; }); });
   await page.reload(); await page.waitForSelector('body[data-ready]');
   await page.click('#wDemo');
   await page.waitForSelector('.stat-grid');
@@ -38,14 +38,14 @@ async (page) => {
 
   // Visit every route, check headings and no errors
   for (const r of ['applications', 'pipeline', 'interviews', 'followups', 'calendar', 'documents', 'resumes', 'notes', 'companies', 'templates', 'salary', 'reports', 'settings', 'dashboard']) {
-    await page.goto('http://localhost:8123/app.html#/' + r);
+    await page.goto(__APP__ + '#/' + r);
     await page.waitForTimeout(150);
     const h = await page.textContent('h1');
     ok(h && !/went wrong/i.test(await page.textContent('#view')), `route ${r}: "${h}"`);
   }
 
   // Filters
-  await page.goto('http://localhost:8123/app.html#/applications');
+  await page.goto(__APP__ + '#/applications');
   await page.evaluate(() => localStorage.setItem('jt_appView', '"table"'));
   await page.reload(); await page.waitForSelector('body[data-ready]');
   await page.selectOption('[data-key=workplace]', 'Remote');
@@ -62,12 +62,12 @@ async (page) => {
   await page.click('[data-action=appView][data-v=cards]');
   ok(await page.locator('.app-card').count() === 14, 'card view');
   // Status kind filter from dashboard link
-  await page.goto('http://localhost:8123/app.html#/applications?kind=rejected');
+  await page.goto(__APP__ + '#/applications?kind=rejected');
   await page.waitForTimeout(200);
   ok(await page.locator('.app-card').count() === 2, 'dashboard drill-down filter (rejected)');
 
   // Pipeline drag and drop
-  await page.goto('http://localhost:8123/app.html#/pipeline');
+  await page.goto(__APP__ + '#/pipeline');
   await page.waitForSelector('.kcard');
   const dragId = await page.getAttribute('.kcol[data-status=applied] .kcard', 'data-id');
   await page.evaluate((id) => {
@@ -89,7 +89,7 @@ async (page) => {
   ok(await page.locator('.kcol[data-status=interested] .kcard').count() === 0, 'move via select menu');
 
   // Calendar: click an interview event opens its record
-  await page.goto('http://localhost:8123/app.html#/calendar');
+  await page.goto(__APP__ + '#/calendar');
   await page.waitForSelector('.cal-grid');
   const evCount = await page.locator('.cal-ev').count();
   ok(evCount > 5, 'calendar shows events: ' + evCount);
@@ -100,7 +100,7 @@ async (page) => {
   await page.locator('.cal-ev[data-type=deadline]').first().click();
   await page.waitForTimeout(200);
   ok(/#\/applications\//.test(page.url()), 'clicking deadline opens application');
-  await page.goto('http://localhost:8123/app.html#/calendar');
+  await page.goto(__APP__ + '#/calendar');
   const m1 = await page.textContent('.cal-nav h2');
   await page.click('[data-action=calNav][data-d="1"]');
   const m2 = await page.textContent('.cal-nav h2');
@@ -115,7 +115,7 @@ async (page) => {
   ok(await page.locator('.cal-ev:has-text("Networking breakfast")').count() === 1, 'career event added on calendar');
 
   // Follow-ups: overdue shown, toggle done
-  await page.goto('http://localhost:8123/app.html#/followups');
+  await page.goto(__APP__ + '#/followups');
   ok(await page.locator('.banner-danger').count() === 1, 'overdue follow-ups banner');
   const before = await page.locator('.fu-item.is-overdue').count();
   await page.locator('.fu-item.is-overdue [data-action=toggleFollowup]').first().click();
@@ -123,7 +123,7 @@ async (page) => {
   ok(await page.locator('.fu-item.is-overdue').count() === before - 1, 'mark follow-up done');
 
   // Reports / analytics consistency
-  await page.goto('http://localhost:8123/app.html#/reports');
+  await page.goto(__APP__ + '#/reports');
   const metrics = await page.$$eval('.metric', (e) => Object.fromEntries(e.map((m) => [m.querySelector('span').textContent, m.querySelector('b').textContent])));
   log.push('INFO metrics ' + JSON.stringify(metrics));
   ok(metrics['Total applications'] === '14', 'reports total');
@@ -134,7 +134,7 @@ async (page) => {
   ok(dl.suggestedFilename().endsWith('.csv') && !!csvPath, 'CSV downloaded: ' + dl.suggestedFilename());
 
   // Backup export -> read contents
-  await page.goto('http://localhost:8123/app.html#/settings');
+  await page.goto(__APP__ + '#/settings');
   const [bk] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=exportJSON]')]);
   const bkPath = await bk.path();
   await page.waitForTimeout(500);
@@ -154,12 +154,12 @@ async (page) => {
   await page.click('#confirm-yes');
   await page.waitForTimeout(500);
   ok((await page.textContent('#view')).includes('set up your job search'), 'clear-all wipes data');
-  await page.goto('http://localhost:8123/app.html#/settings');
+  await page.goto(__APP__ + '#/settings');
   await page.setInputFiles('#importFile', bkPath);
   await page.waitForSelector('#importReport');
   await page.click('#modal [type=submit]');
   await page.waitForTimeout(600);
-  await page.goto('http://localhost:8123/app.html#/dashboard');
+  await page.goto(__APP__ + '#/dashboard');
   const after = await page.$$eval('.stat-card .stat-n', (e) => e.map((x) => +x.textContent));
   ok(after[0] === 14, 'restore brought back 14 applications');
   const counts = await page.evaluate(async () => {

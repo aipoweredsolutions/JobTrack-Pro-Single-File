@@ -3,9 +3,8 @@ async (page) => {
   const log = [];
   const ok = (c, m) => log.push((c ? 'PASS ' : 'FAIL ') + m);
   try {
-    await page.goto('http://localhost:8123/manifest.webmanifest');
+    await page.goto(__BLANK__);
     await page.evaluate(async () => {
-      for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
       localStorage.clear();
       await new Promise((resolve, reject) => {
         const q = indexedDB.deleteDatabase('jobtrack-pro');
@@ -25,7 +24,7 @@ async (page) => {
         req.onerror = () => reject(req.error);
       });
     });
-    await page.goto('http://localhost:8123/app.html');
+    await page.goto(__APP__);
     const result = await page.evaluate(async () => {
       const req = indexedDB.open('jobtrack-pro');
       const db = await new Promise((r) => { req.onsuccess = () => r(req.result); });

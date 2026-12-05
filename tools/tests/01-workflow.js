@@ -9,8 +9,8 @@ async (page) => {
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   // fresh state
-  await page.goto('http://localhost:8123/app.html');
-  await page.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); localStorage.clear(); await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; }); });
+  await page.goto(__APP__);
+  await page.evaluate(async () => { localStorage.clear(); await new Promise((r) => { const q = indexedDB.deleteDatabase('jobtrack-pro'); q.onsuccess = q.onerror = q.onblocked = r; }); });
   await page.reload();
   await page.waitForSelector('body[data-ready]');
   ok(await page.locator('#modal[open]').count() === 1, 'welcome modal on first launch');
@@ -89,14 +89,14 @@ async (page) => {
   await page.waitForFunction(() => !document.querySelector('#modal').open);
 
   // Dashboard numbers
-  await page.goto('http://localhost:8123/app.html#/dashboard');
+  await page.goto(__APP__ + '#/dashboard');
   await page.waitForSelector('.stat-grid');
   const stats = await page.$$eval('.stat-card', (els) => els.map((e) => e.querySelector('.stat-n').textContent + ' ' + e.querySelector('.stat-l').textContent));
   log.push('INFO stats: ' + stats.join(' | '));
   ok(stats[0].startsWith('1 ') && stats[2].startsWith('1 ') && stats[1].startsWith('1 '), 'dashboard counts reflect data');
 
   // Duplicate, archive, delete from list
-  await page.goto('http://localhost:8123/app.html#/applications');
+  await page.goto(__APP__ + '#/applications');
   await page.waitForSelector('#appResults');
   await page.evaluate(() => localStorage.setItem('jt_appView', '"table"'));
   await page.reload(); await page.waitForSelector('body[data-ready]');

@@ -1,20 +1,19 @@
 {
-  "name": "jobtrack-pro-release-tools",
+  "name": "jobtrack-pro-single-file",
   "private": true,
   "version": "1.0.0",
-  "description": "Release verification tools for JobTrack Pro",
+  "description": "Build and test tools for the single-file edition of JobTrack Pro",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "test:e2e": "node tools/run-e2e.mjs",
-    "package:full": "node tools/package.js --mode full",
-    "package:etsy": "node tools/package.js --mode etsy",
-    "release:full": "node tools/package.js --mode full --release",
-    "release:landing": "node tools/package.js --mode landing --release",
-    "release:etsy": "node tools/package.js --mode etsy --release"
+    "build": "node tools/build.mjs",
+    "build:test": "node tools/build.mjs --test",
+    "release": "node tools/build.mjs --release",
+    "test:e2e": "node tools/build.mjs && node tools/build.mjs --test && node tools/run-e2e.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "playwright": "^1.65.2"
   }
 }

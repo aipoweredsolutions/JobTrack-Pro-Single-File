@@ -1,9 +1,10 @@
-// Application shell: routing, navigation, PWA wiring, global events.
+// Application shell: routing, navigation and global events.
+// Runs from a single HTML file opened straight from disk: no server, service worker or network.
 import { openDB, idbAvailable } from './db.js';
 import { loadAll, onChange, state, saveSettings } from './store.js';
 import { $, $$, esc, today } from './util.js';
 import { icon } from './icons.js';
-import { actions, changes, inputs, prefs, go, pwa, applyTheme, setTheme } from './core.js';
+import { actions, changes, inputs, prefs, go, applyTheme, setTheme } from './core.js';
 import { initModal, openModal, closeModal, toast } from './ui.js';
 import { APP_VERSION } from './constants.js';
 import { dueFollowups } from './stats.js';
@@ -24,8 +25,12 @@ import * as resumes from './views/resumes.js';
 import * as salary from './views/salary.js';
 import * as reports from './views/reports.js';
 import * as settings from './views/settings.js';
+import { privacy, terms } from './views/legal.js';
+import logoBase64 from '../icons/icon.svg'; // inlined as base64 by tools/build.mjs
 
-const ROUTES = { dashboard, applications, pipeline, interviews, followups, calendar, documents, notes, companies, templates, resumes, salary, reports, settings };
+const logoUrl = `data:image/svg+xml;base64,${logoBase64}`;
+
+const ROUTES = { dashboard, applications, pipeline, interviews, followups, calendar, documents, notes, companies, templates, resumes, salary, reports, settings, privacy, terms };
 
 const NAV = [
   { group: 'Track', items: [['dashboard', 'Dashboard', 'home'], ['applications', 'Applications', 'briefcase'], ['pipeline', 'Pipeline', 'kanban'], ['interviews', 'Interviews', 'chat'], ['followups', 'Follow-ups', 'bell'], ['calendar', 'Calendar', 'calendar']] },
@@ -36,33 +41,10 @@ const NAV = [
 let current = { name: '', key: '' };
 
 function buildShell() {
-  $('#sidebar').innerHTML = `<a class="brand" href="#/dashboard" aria-label="JobTrack Pro home"><img src="icons/icon.svg" width="34" height="34" alt=""><span><b>JobTrack</b> Pro</span></a>
+  $('#sidebar').innerHTML = `<a class="brand" href="#/dashboard" aria-label="JobTrack Pro home"><img src="${logoUrl}" width="34" height="34" alt=""><span><b>JobTrack</b> Pro</span></a>
     <nav aria-label="Main">${NAV.map((g) => `<div class="nav-group"><div class="nav-title">${g.group}</div>${g.items.map(([id, label, ic]) => `<a class="nav-link" href="#/${id}" data-nav="${id}">${icon(ic, 19)}<span>${label}</span>${id === 'followups' ? '<span class="nav-badge" id="navFollow" hidden></span>' : ''}</a>`).join('')}</div>`).join('')}
       <div class="nav-group"><a class="nav-link" href="#/settings" data-nav="settings">${icon('settings', 19)}<span>Settings</span></a></div></nav>
-    <div class="side-foot"><p>${icon('shield', 15)} Your data stays on this device. Nothing is uploaded or synced.</p><small>v${APP_VERSION} · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></small></div>`;
-}
-
-let reachable = true;
-/** navigator.onLine can claim "online" with no real connection, so confirm with a tiny same-origin request. */
-async function probe() {
-  if (!navigator.onLine) { reachable = false; return setConn(); }
-  try {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 5000);
-    const r = await fetch(`./manifest.webmanifest?jt-probe=${Date.now()}`, { method: 'HEAD', cache: 'no-store', signal: ctl.signal });
-    clearTimeout(t);
-    reachable = r.ok || r.status < 500;
-  } catch {
-    reachable = false;
-  }
-  setConn();
-}
-function setConn() {
-  const on = navigator.onLine && reachable;
-  const c = $('#conn');
-  c.className = `conn ${on ? 'on' : 'off'}`;
-  c.innerHTML = `${icon(on ? 'wifi' : 'wifioff', 16)}<span>${on ? 'Online' : 'Offline'}</span>`;
-  c.title = on ? 'Connected. Everything also works offline.' : 'Offline. All features keep working and your data is saved on this device.';
+    <div class="side-foot"><p>${icon('shield', 15)} Your data stays on this device. Nothing is uploaded or synced.</p><small>v${APP_VERSION} · <a href="#/privacy">Privacy</a> · <a href="#/terms">Terms</a></small></div>`;
 }
 
 function updateBackupBar() {
@@ -197,7 +179,6 @@ function bindGlobal() {
     setTheme(dark ? 'light' : 'dark');
     updateThemeBtn();
   });
-  $('#installBtn').addEventListener('click', () => actions.installApp());
   $('#addBtn').addEventListener('click', () => actions.newApp());
   $('#quickSearch').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -211,65 +192,13 @@ function bindGlobal() {
     if (e.key === '/') { e.preventDefault(); ($('#appSearch') || $('#quickInput')).focus(); }
     else if (e.key === 'n') { e.preventDefault(); actions.newApp(); }
   });
-  window.addEventListener('online', async () => { const was = reachable; await probe(); if (reachable && !was) toast('Back online.', 'info'); });
-  window.addEventListener('offline', () => { reachable = false; setConn(); toast('You are offline. Everything keeps working and your data stays on this device.', 'info'); });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && probe());
-  // Re-check often while offline (to notice recovery quickly), rarely while online.
-  const loop = () => setTimeout(async () => {
-    if (document.visibilityState === 'visible') {
-      const was = reachable;
-      await probe();
-      if (reachable && !was) toast('Back online.', 'info');
-    }
-    loop();
-  }, reachable ? 60000 : 10000);
-  probe().finally(loop); // start the loop only after the first probe, so the interval reflects real connectivity
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { applyTheme(); updateThemeBtn(); });
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    pwa.deferred = e;
-    $('#installBtn').hidden = false;
-  });
-  window.addEventListener('appinstalled', () => {
-    pwa.deferred = null;
-    pwa.installed = true;
-    $('#installBtn').hidden = true;
-    toast('JobTrack Pro installed. Find it in your apps.');
-  });
 }
 
 function updateThemeBtn() {
   const dark = document.documentElement.dataset.theme === 'dark';
   $('#themeBtn').innerHTML = icon(dark ? 'sun' : 'moon', 20);
   $('#themeBtn').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
-}
-
-// ---- Service worker ---------------------------------------------------------------
-async function initSW() {
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-  try {
-    const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
-    const announce = (worker) => toast('A new version of JobTrack Pro is ready. Your data is unaffected.', 'info', {
-      sticky: true, action: { label: 'Update now', fn: () => worker.postMessage({ type: 'SKIP_WAITING' }) },
-    });
-    if (reg.waiting && navigator.serviceWorker.controller) announce(reg.waiting);
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w?.addEventListener('statechange', () => {
-        if (w.state === 'installed' && navigator.serviceWorker.controller) announce(w);
-      });
-    });
-    let had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!had) { had = true; return; } // first install: nothing to reload
-      location.reload();
-    });
-    const check = () => navigator.onLine && reg.update().catch(() => {});
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
-    setInterval(check, 60 * 60 * 1000);
-  } catch (e) {
-    console.warn('Service worker registration failed', e);
-  }
 }
 
 // ---- Welcome & reminders --------------------------------------------------------------
@@ -282,7 +211,7 @@ function welcome() {
       <ul class="welcome-list">
         <li>${icon('briefcase', 20)}<span><b>Track everything.</b> Applications, interviews, follow-ups, documents and notes.</span></li>
         <li>${icon('shield', 20)}<span><b>Private by design.</b> No account, no cloud. Your data is stored only on this device.</span></li>
-        <li>${icon('wifioff', 20)}<span><b>Works offline.</b> Install it like an app and use it anywhere.</span></li>
+        <li>${icon('wifioff', 20)}<span><b>One file, no internet needed.</b> Nothing to install. Keep this file in one place and open it in the same browser each time.</span></li>
       </ul>
       <p class="small muted">Because data lives on this device and is not synced, export a backup now and then (Settings > Data & backup).</p>`,
     footer: `<button class="btn btn-ghost" data-close>Skip</button><span class="spacer"></span><button class="btn" id="wDemo">${icon('star', 16)} Explore sample data</button><button class="btn btn-primary" id="wStart">${icon('rocket', 16)} Add my first application</button>`,
@@ -299,7 +228,7 @@ function maybeNotify() {
     const n = dueFollowups().length;
     if (n && prefs.get('lastNotify', '') !== today()) {
       prefs.set('lastNotify', today());
-      new Notification('JobTrack Pro', { body: `${n} follow-up${n > 1 ? 's' : ''} due. Open the app to review.`, icon: 'icons/icon-192.png' });
+      new Notification('JobTrack Pro', { body: `${n} follow-up${n > 1 ? 's' : ''} due. Open the app to review.`, icon: logoUrl });
     }
   } catch { /* notifications are best-effort */ }
 }
@@ -309,10 +238,8 @@ async function boot() {
   applyTheme();
   initModal();
   buildShell();
-  setConn();
   updateThemeBtn();
   bindGlobal();
-  initSW();
   if (!idbAvailable()) return fatal('Your browser is blocking local storage (IndexedDB). Private/incognito windows in some browsers do this. Open JobTrack Pro in a normal window.');
   try {
     await openDB();
