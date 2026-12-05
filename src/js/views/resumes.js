@@ -2,7 +2,8 @@ import { state, save, remove } from '../store.js';
 import { esc, $, $$, fmtDate, toISO, safeUrl, download } from '../util.js';
 import { icon } from '../icons.js';
 import { field, opts, formModal, openModal, closeModal, confirmBox, toast, pageHeader, emptyState } from '../ui.js';
-import { actions, changes, rerender, go } from '../core.js';
+import { actions, changes, rerender, go, prefs } from '../core.js';
+import { resumeDocx } from '../resume-docx.js';
 
 // Six templates that follow common applicant tracking system (ATS) guidelines:
 // one column, real text, standard section headings, web-safe fonts, simple bullets,
@@ -118,22 +119,33 @@ const SAMPLE = {
     { title: 'Mathematics Teacher', company: 'Riverdale High School', location: 'Austin, TX', start: 'Aug 2022', current: true, details: 'Plan and teach algebra and geometry to classes of 25–30 students.\nRaised end-of-year assessment scores by 18%.\nMentor two new teachers through the induction programme.' },
     { title: 'Student Teacher', company: 'Northside School', location: 'Austin, TX', start: 'Sep 2021', end: 'Jun 2022', details: 'Delivered lessons across two year groups.\nContributed to curriculum planning for Year 9.' },
   ],
+  volunteering: [{ title: 'Maths Club Volunteer', company: 'Austin Public Library', location: 'Austin, TX', start: '2019', end: '2021', details: 'Ran weekly maths games for 20 primary pupils.' }],
   education: [{ qualification: 'BSc Mathematics with QTS', school: 'University of Texas at Austin', location: 'Austin, TX', start: '2018', end: '2022' }],
   skills: 'Algebra, Geometry, Formative assessment, Differentiated instruction, Classroom management',
   certifications: 'Qualified Teacher Status (QTS)\nSafeguarding Level 2',
   languages: 'English, Spanish',
+  awards: 'Teacher of the Year nominee, 2024',
 };
 
 function emptyResume(template = 'modern') {
   return {
     id: '', name: '', fullName: '', role: '', email: '', phone: '', location: '', website: '', linkedin: '', summary: '',
-    experience: [], education: [], skills: '', certifications: '', languages: '', appIds: [], template: tplId(template), accent: DEFAULT_ACCENT,
+    experience: [], projects: [], volunteering: [], education: [], skills: '', certifications: '', languages: '', awards: '', references: '', appIds: [], template: tplId(template), accent: DEFAULT_ACCENT,
   };
 }
 
+// Repeatable entries. Rows can be moved up and down; their order on screen is the saved order.
+const REP_KINDS = { experience: 'Experience', projects: 'Project', volunteering: 'Volunteer role', education: 'Education' };
+function repHead(label) {
+  const l = label.toLowerCase();
+  return `<div class="rep-head"><b>${label}</b><span class="rep-tools">
+      <button type="button" class="icon-btn" data-move-rep="-1" aria-label="Move ${l} entry up" title="Move up">${icon('up', 16)}</button>
+      <button type="button" class="icon-btn" data-move-rep="1" aria-label="Move ${l} entry down" title="Move down">${icon('down', 16)}</button>
+      <button type="button" class="icon-btn danger" data-remove-rep aria-label="Remove ${l} entry" title="Remove">${icon('trash', 16)}</button></span></div>`;
+}
 function expRow(x = {}) {
   return `<div class="rep-row" data-rep="experience" data-id="${esc(x.id || newId())}">
-    <div class="rep-head"><b>Experience</b><button type="button" class="icon-btn danger" data-remove-rep aria-label="Remove experience entry">${icon('trash', 16)}</button></div>
+    ${repHead('Experience')}
     <div class="form-grid">
       <label>Job title<input data-f="title" value="${esc(x.title || '')}" placeholder="e.g. Mathematics Teacher"></label>
       <label>School / employer<input data-f="company" value="${esc(x.company || '')}" placeholder="e.g. Willow Creek Academy"></label>
@@ -146,7 +158,7 @@ function expRow(x = {}) {
 }
 function eduRow(x = {}) {
   return `<div class="rep-row" data-rep="education" data-id="${esc(x.id || newId())}">
-    <div class="rep-head"><b>Education</b><button type="button" class="icon-btn danger" data-remove-rep aria-label="Remove education entry">${icon('trash', 16)}</button></div>
+    ${repHead('Education')}
     <div class="form-grid">
       <label>Qualification<input data-f="qualification" value="${esc(x.qualification || '')}" placeholder="e.g. BA (Hons) Education"></label>
       <label>School / university<input data-f="school" value="${esc(x.school || '')}"></label>
@@ -156,6 +168,32 @@ function eduRow(x = {}) {
       <label class="span2">Details (optional)<textarea data-f="details" rows="2" placeholder="Dissertation, honours, relevant modules">${esc(x.details || '')}</textarea></label>
     </div></div>`;
 }
+function projRow(x = {}) {
+  return `<div class="rep-row" data-rep="projects" data-id="${esc(x.id || newId())}">
+    ${repHead('Project')}
+    <div class="form-grid">
+      <label>Project name<input data-f="title" value="${esc(x.title || '')}" placeholder="e.g. Maths mastery curriculum"></label>
+      <label>Organisation or context<input data-f="company" value="${esc(x.company || '')}" placeholder="e.g. Riverdale High School"></label>
+      <label>Start date<input data-f="start" value="${esc(x.start || '')}" placeholder="Jan 2024"></label>
+      <label>End date<input data-f="end" value="${esc(x.end || '')}" placeholder="Jun 2024"></label>
+      <label class="span2">What you did and the result (one per line)<textarea data-f="details" rows="3" placeholder="Designed a Year 7 scheme of work used by 6 teachers">${esc(x.details || '')}</textarea></label>
+    </div></div>`;
+}
+function volRow(x = {}) {
+  return `<div class="rep-row" data-rep="volunteering" data-id="${esc(x.id || newId())}">
+    ${repHead('Volunteer role')}
+    <div class="form-grid">
+      <label>Role<input data-f="title" value="${esc(x.title || '')}" placeholder="e.g. Reading Volunteer"></label>
+      <label>Organisation<input data-f="company" value="${esc(x.company || '')}" placeholder="e.g. Austin Public Library"></label>
+      <label>Location<input data-f="location" value="${esc(x.location || '')}"></label>
+      <label>Start date<input data-f="start" value="${esc(x.start || '')}" placeholder="2021"></label>
+      <label>End date<input data-f="end" value="${esc(x.end || '')}" placeholder="Present"></label>
+      <label class="check rep-current"><input type="checkbox" data-f="current" ${x.current ? 'checked' : ''}> Current role</label>
+      <label class="span2">What you did (one per line)<textarea data-f="details" rows="3">${esc(x.details || '')}</textarea></label>
+    </div></div>`;
+}
+const ROW_BUILDERS = { experience: expRow, projects: projRow, volunteering: volRow, education: eduRow };
+
 function collectRows(root, kind) {
   return $$(`[data-rep="${kind}"]`, root).map((row) => {
     const out = { id: row.dataset.id };
@@ -195,11 +233,43 @@ function entry(heading, org, x, bulletDetails) {
   return `<div class="rs-entry">${heading ? `<h3>${esc(heading)}</h3>` : ''}${meta ? `<p class="rs-meta">${meta}</p>` : ''}${details}</div>`;
 }
 
+/** Plain description of a resume, in print order, shared by the plain-text and Word exports. */
+export function resumeModel(r) {
+  const entries = (list, heading, org, alwaysBullets) => arr(list).map((x) => ({
+    heading: x[heading] || '', org: x[org] || '', location: x.location || '', dates: dateRange(x), bullets: bulletList(x.details), alwaysBullets,
+  }));
+  const sections = [];
+  const add = (title, body) => sections.push({ title, ...body });
+  if (r.summary && r.summary.trim()) add('Professional Summary', { text: r.summary.trim() });
+  if (arr(r.experience).length) add('Work Experience', { entries: entries(r.experience, 'title', 'company', true) });
+  if (arr(r.projects).length) add('Projects', { entries: entries(r.projects, 'title', 'company', true) });
+  if (arr(r.volunteering).length) add('Volunteer Experience', { entries: entries(r.volunteering, 'title', 'company', true) });
+  if (arr(r.education).length) add('Education', { entries: entries(r.education, 'qualification', 'school', false) });
+  const skills = textList(r.skills);
+  if (skills.length) add('Skills', { text: skills.join(', ') });
+  const certs = lineList(r.certifications);
+  if (certs.length) add('Certifications', { list: certs });
+  const awards = bulletList(r.awards);
+  if (awards.length) add('Awards', { list: awards });
+  const langs = textList(r.languages);
+  if (langs.length) add('Languages', { text: langs.join(', ') });
+  if (r.references && r.references.trim()) add('References', { text: r.references.trim() });
+  return {
+    name: r.fullName || 'Your name',
+    role: r.role || '',
+    contact: contactItems(r).map((c) => c.href || c.text),
+    sections,
+  };
+}
+
 /** ATS-friendly resume markup. `tplOverride` renders the same data with another template. */
 export function resumeMarkup(r, tplOverride) {
   const tpl = tplId(tplOverride || r.template);
   const exp = arr(r.experience).map((x) => entry(x.title, x.company, x, true)).join('');
+  const proj = arr(r.projects).map((x) => entry(x.title, x.company, x, true)).join('');
+  const vol = arr(r.volunteering).map((x) => entry(x.title, x.company, x, true)).join('');
   const edu = arr(r.education).map((x) => entry(x.qualification, x.school, x, false)).join('');
+  const awards = bulletList(r.awards);
   const skills = textList(r.skills);
   const certs = lineList(r.certifications);
   const langs = textList(r.languages);
@@ -208,37 +278,35 @@ export function resumeMarkup(r, tplOverride) {
     <header class="rs-head"><h1>${esc(r.fullName || 'Your name')}</h1>${r.role ? `<p class="rs-role">${esc(r.role)}</p>` : ''}${contact ? `<p class="rs-contact">${contact}</p>` : ''}</header>
     ${r.summary ? section('Professional Summary', `<p class="rs-text">${esc(r.summary)}</p>`) : ''}
     ${section('Work Experience', exp)}
+    ${section('Projects', proj)}
+    ${section('Volunteer Experience', vol)}
     ${section('Education', edu)}
     ${skills.length ? section('Skills', `<p>${skills.map(esc).join(', ')}</p>`) : ''}
     ${certs.length ? section('Certifications', `<ul class="rs-bullets">${certs.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`) : ''}
+    ${awards.length ? section('Awards', `<ul class="rs-bullets">${awards.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`) : ''}
     ${langs.length ? section('Languages', `<p>${langs.map(esc).join(', ')}</p>`) : ''}
+    ${r.references && r.references.trim() ? section('References', `<p class="rs-text">${esc(r.references.trim())}</p>`) : ''}
   </article>`;
 }
 
 /** Plain-text version for pasting into online application forms. */
 export function resumeText(r) {
-  const out = [];
-  const head = (t) => { out.push('', t.toUpperCase()); };
-  out.push(r.fullName || 'Your name');
-  if (r.role) out.push(r.role);
-  const contact = contactItems(r).map((c) => (c.href ? c.href : c.text)).join(' | ');
-  if (contact) out.push(contact);
-  if (r.summary) { head('Professional Summary'); out.push(r.summary.trim()); }
-  const entries = (list, heading, org) => list.forEach((x, i) => {
-    if (i) out.push('');
-    if (x[heading]) out.push(x[heading]);
-    const meta = [x[org], x.location, dateRange(x)].filter(Boolean).join(' | ');
-    if (meta) out.push(meta);
-    bulletList(x.details).forEach((s) => out.push(`- ${s}`));
-  });
-  if (arr(r.experience).length) { head('Work Experience'); entries(arr(r.experience), 'title', 'company'); }
-  if (arr(r.education).length) { head('Education'); entries(arr(r.education), 'qualification', 'school'); }
-  const skills = textList(r.skills);
-  if (skills.length) { head('Skills'); out.push(skills.join(', ')); }
-  const certs = lineList(r.certifications);
-  if (certs.length) { head('Certifications'); certs.forEach((s) => out.push(`- ${s}`)); }
-  const langs = textList(r.languages);
-  if (langs.length) { head('Languages'); out.push(langs.join(', ')); }
+  const m = resumeModel(r);
+  const out = [m.name];
+  if (m.role) out.push(m.role);
+  if (m.contact.length) out.push(m.contact.join(' | '));
+  for (const sec of m.sections) {
+    out.push('', sec.title.toUpperCase());
+    if (sec.text) out.push(sec.text);
+    (sec.list || []).forEach((item) => out.push(`- ${item}`));
+    (sec.entries || []).forEach((e, i) => {
+      if (i) out.push('');
+      if (e.heading) out.push(e.heading);
+      const meta = [e.org, e.location, e.dates].filter(Boolean).join(' | ');
+      if (meta) out.push(meta);
+      e.bullets.forEach((b) => out.push(`- ${b}`));
+    });
+  }
   return out.join('\n') + '\n';
 }
 
@@ -273,6 +341,28 @@ body{margin:0;padding:24px 0;background:#fff}
 }
 function downloadText(r) {
   download(`${fileBase(r)}.txt`, resumeText(r), 'text/plain;charset=utf-8');
+}
+function downloadWord(r) {
+  download(`${fileBase(r)}.docx`, resumeDocx(resumeModel(r), tplId(r.template), accentOf(r.accent)));
+}
+
+/** Browsers add the page title, date and address to PDFs unless "Headers and footers" is turned off. */
+async function printWithTips(r) {
+  if (!prefs.get('resumePrintTipsOff', false)) {
+    const res = await confirmBox({
+      title: 'Before you save the PDF',
+      message: `In the print window that opens next:<br>
+        <b>1.</b> Set <b>Destination</b> (or <b>Printer</b>) to <b>Save as PDF</b>.<br>
+        <b>2.</b> Open <b>More settings</b> and untick <b>Headers and footers</b>, so the date and page address are not printed on your resume.<br>
+        <b>3.</b> Keep <b>Margins</b> on <b>Default</b> and tick <b>Background graphics</b> to keep the accent colours.<br>
+        <span class="muted small">Safari: untick <b>Print headers and footers</b>. Firefox: set <b>Headers &amp; footers</b> to blank under <b>More settings</b>.</span>`,
+      confirmText: 'Open print window',
+      checkbox: { label: "Don't show this again", checked: false },
+    });
+    if (!res) return;
+    if (res.checked) prefs.set('resumePrintTipsOff', true);
+  }
+  printSheet(r);
 }
 
 function card(r) {
@@ -336,11 +426,15 @@ export function openResumeEditor(existing = null, template = 'modern') {
         ${field({ label: 'Professional summary', name: 'summary', type: 'textarea', rows: 4, value: base.summary, cls: 'span2', placeholder: 'Two or three sentences about your experience, strengths and the role you want.' })}
       </div>
       <fieldset class="form-section"><legend>Work experience</legend><div class="rep-list" data-rep-list="experience">${arr(base.experience).map(expRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="experience">${icon('plus', 15)} Add experience</button></fieldset>
+      <fieldset class="form-section"><legend>Projects (optional)</legend><div class="rep-list" data-rep-list="projects">${arr(base.projects).map(projRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="projects">${icon('plus', 15)} Add project</button></fieldset>
+      <fieldset class="form-section"><legend>Volunteer experience (optional)</legend><div class="rep-list" data-rep-list="volunteering">${arr(base.volunteering).map(volRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="volunteering">${icon('plus', 15)} Add volunteer role</button></fieldset>
       <fieldset class="form-section"><legend>Education</legend><div class="rep-list" data-rep-list="education">${arr(base.education).map(eduRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="education">${icon('plus', 15)} Add education</button></fieldset>
       <fieldset class="form-section"><legend>Additional information</legend>
         ${field({ label: 'Skills', name: 'skills', type: 'textarea', rows: 2, value: base.skills, placeholder: 'Differentiated instruction, Classroom management, Formative assessment', help: 'Separate skills with commas or new lines. Use the same wording as the job advert where it is true for you.' })}
         ${field({ label: 'Certifications', name: 'certifications', type: 'textarea', rows: 2, value: base.certifications, placeholder: 'QTS, 2023\nSafeguarding Level 2, 2025', help: 'One per line.' })}
         ${field({ label: 'Languages', name: 'languages', type: 'textarea', rows: 2, value: base.languages, placeholder: 'English, Spanish' })}
+        ${field({ label: 'Awards (optional)', name: 'awards', type: 'textarea', rows: 2, value: base.awards, placeholder: 'Teacher of the Year nominee, 2024', help: 'One per line.' })}
+        ${field({ label: 'References (optional)', name: 'references', type: 'textarea', rows: 2, value: base.references, placeholder: 'Available on request', help: 'Leave empty to leave the section out. Only include contact details with the person\'s permission.' })}
       </fieldset>
       ${apps.length ? `<fieldset class="form-section"><legend>Link to applications</legend><div class="check-list">${apps.map((a) => `<label class="check"><input type="checkbox" name="appIds[]" value="${a.id}" ${(base.appIds || []).includes(a.id) ? 'checked' : ''}> ${esc(a.title)} — ${esc(a.company)}</label>`).join('')}</div></fieldset>` : ''}`,
     onMount: (dlg, form) => {
@@ -349,8 +443,21 @@ export function openResumeEditor(existing = null, template = 'modern') {
         if (add) {
           const kind = add.dataset.addRep;
           const list = form.querySelector(`[data-rep-list="${kind}"]`);
-          list.insertAdjacentHTML('beforeend', kind === 'experience' ? expRow() : eduRow());
+          list.insertAdjacentHTML('beforeend', (ROW_BUILDERS[kind] || expRow)());
           list.lastElementChild.querySelector('input')?.focus();
+        }
+        const move = e.target.closest('[data-move-rep]');
+        if (move) {
+          const row = move.closest('.rep-row');
+          const up = move.dataset.moveRep === '-1';
+          const sibling = up ? row.previousElementSibling : row.nextElementSibling;
+          if (sibling) {
+            if (up) sibling.before(row); else sibling.after(row);
+            move.focus();
+            const kind = REP_KINDS[row.dataset.rep] || 'Entry';
+            const list = [...row.parentElement.children];
+            toast(`${kind} moved to position ${list.indexOf(row) + 1} of ${list.length}.`, 'info');
+          }
         }
         const del = e.target.closest('[data-remove-rep]');
         if (del) del.closest('.rep-row').remove();
@@ -368,9 +475,11 @@ export function openResumeEditor(existing = null, template = 'modern') {
         ...resume,
         name: d.name, role: d.role, fullName: d.fullName, email: d.email, phone: d.phone, location: d.location,
         website: d.website, linkedin: d.linkedin, template: tplId(d.template), accent: accentOf(d.accent), summary: d.summary,
-        skills: d.skills, certifications: d.certifications, languages: d.languages,
+        skills: d.skills, certifications: d.certifications, languages: d.languages, awards: d.awards || '', references: d.references || '',
         appIds: d.appIds || [],
         experience: collectRows(document.getElementById('modal'), 'experience'),
+        projects: collectRows(document.getElementById('modal'), 'projects'),
+        volunteering: collectRows(document.getElementById('modal'), 'volunteering'),
         education: collectRows(document.getElementById('modal'), 'education'),
       };
       const saved = await save('resumes', rec, { silent: true });
@@ -387,7 +496,7 @@ function previewResume(r) {
     title: r.name, size: 'lg',
     body: `<div class="rt-switch"><label for="previewTpl">Template</label><select id="previewTpl" data-change="switchResumeTemplate" data-id="${r.id}">${opts(TEMPLATES, tpl)}</select><span class="muted small">Changing the template keeps all your content and saves straight away.</span></div>
       <div class="resume-preview">${resumeMarkup(r)}</div>`,
-    footer: `<button class="btn" data-action="editResume" data-id="${r.id}">${icon('edit', 16)} Edit</button><span class="spacer"></span><button class="btn" data-action="downloadResumeText" data-id="${r.id}" title="Plain text for pasting into online application forms">${icon('download', 16)} Plain text</button><button class="btn" data-action="downloadResume" data-id="${r.id}">${icon('download', 16)} Download HTML</button><button class="btn btn-primary" data-action="printResume" data-id="${r.id}">${icon('print', 16)} Print / Save PDF</button>`,
+    footer: `<button class="btn" data-action="editResume" data-id="${r.id}">${icon('edit', 16)} Edit</button><span class="spacer"></span><button class="btn" data-action="downloadResumeText" data-id="${r.id}" title="Plain text for pasting into online application forms">${icon('download', 16)} Plain text</button><button class="btn" data-action="downloadResumeWord" data-id="${r.id}" title="Word document (.docx) for job sites that ask for Word">${icon('download', 16)} Word</button><button class="btn" data-action="downloadResume" data-id="${r.id}">${icon('download', 16)} Download HTML</button><button class="btn btn-primary" data-action="printResume" data-id="${r.id}">${icon('print', 16)} Print / Save PDF</button>`,
   });
 }
 
@@ -399,8 +508,9 @@ actions.editResume = (el) => {
   else openResumeEditor(r);
 };
 actions.previewResume = (el) => { const r = getResume(el.dataset.id); if (r) previewResume(r); };
-actions.printResume = (el) => { const r = getResume(el.dataset.id); if (r) printSheet(r); };
+actions.printResume = (el) => { const r = getResume(el.dataset.id); if (r) return printWithTips(r); };
 actions.downloadResume = (el) => { const r = getResume(el.dataset.id); if (r) { downloadSheet(r); toast('Resume downloaded as HTML.'); } };
+actions.downloadResumeWord = (el) => { const r = getResume(el.dataset.id); if (r) { downloadWord(r); toast('Resume downloaded as a Word document.'); } };
 actions.downloadResumeText = (el) => { const r = getResume(el.dataset.id); if (r) { downloadText(r); toast('Resume downloaded as plain text.'); } };
 changes.switchResumeTemplate = async (el) => {
   const r = getResume(el.dataset.id);
@@ -416,7 +526,8 @@ changes.switchResumeTemplate = async (el) => {
 actions.duplicateResume = async (el) => {
   const r = getResume(el.dataset.id);
   if (!r) return;
-  const copy = { ...r, id: '', name: `${r.name} (copy)`, experience: arr(r.experience).map((x) => ({ ...x, id: newId() })), education: arr(r.education).map((x) => ({ ...x, id: newId() })) };
+  const fresh = (list) => arr(list).map((x) => ({ ...x, id: newId() }));
+  const copy = { ...r, id: '', name: `${r.name} (copy)`, experience: fresh(r.experience), projects: fresh(r.projects), volunteering: fresh(r.volunteering), education: fresh(r.education) };
   await save('resumes', copy);
   toast('Resume duplicated.');
 };

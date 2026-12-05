@@ -184,7 +184,7 @@ export const RECORD_CHECKS = {
   events: (r) => isStr(r.title) && isISODate(r.date),
   activity: (r) => isStr(r.appId) && isStr(r.text ?? '') && typeof r.ts === 'number',
   templates: (r) => isStr(r.name) && isStr(r.body ?? ''),
-  resumes: (r) => isStr(r.name) && isStr(r.fullName ?? '') && Array.isArray(r.experience ?? []) && Array.isArray(r.education ?? []),
+  resumes: (r) => isStr(r.name) && isStr(r.fullName ?? '') && ['experience', 'education', 'projects', 'volunteering'].every((k) => Array.isArray(r[k] ?? [])) && isStr(r.awards ?? '') && isStr(r.references ?? ''),
 };
 
 /** Keys used to detect duplicates beyond an identical id. */

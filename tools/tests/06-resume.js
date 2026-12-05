@@ -62,6 +62,32 @@ async (page) => {
     await exp.locator('[data-f=start]').fill('Aug 2022');
     await exp.locator('[data-f=current]').check();
     await exp.locator('[data-f=details]').fill('Improved assessment scores by 18%.\nMentored two new teachers.');
+    // A second, older job added afterwards, then moved above the first and back down again.
+    await page.click('[data-add-rep=experience]');
+    const exp2 = page.locator('.rep-row[data-rep=experience]').nth(1);
+    await exp2.locator('[data-f=title]').fill('Student Teacher');
+    await exp2.locator('[data-f=company]').fill('Northside School');
+    await exp2.locator('[data-move-rep="-1"]').click();
+    const order1 = await page.$$eval('.rep-row[data-rep=experience] [data-f=title]', (els) => els.map((e) => e.value));
+    ok(order1.join('|') === 'Student Teacher|Mathematics Teacher', 'reorder: Move up puts the entry first (' + order1.join(', ') + ')');
+    ok(await page.evaluate(() => document.activeElement?.dataset.moveRep === '-1'), 'reorder: focus stays on the move button');
+    await page.locator('.rep-row[data-rep=experience]').first().locator('[data-move-rep="1"]').click();
+    const order2 = await page.$$eval('.rep-row[data-rep=experience] [data-f=title]', (els) => els.map((e) => e.value));
+    ok(order2.join('|') === 'Mathematics Teacher|Student Teacher', 'reorder: Move down puts it back (' + order2.join(', ') + ')');
+    await page.locator('.rep-row[data-rep=experience]').first().locator('[data-move-rep="-1"]').click();
+    ok((await page.$$eval('.rep-row[data-rep=experience] [data-f=title]', (els) => els.map((e) => e.value))).join('|') === order2.join('|'), 'reorder: Move up on the first entry does nothing');
+    // Optional sections
+    await page.click('[data-add-rep=projects]');
+    const pr = page.locator('.rep-row[data-rep=projects]').first();
+    await pr.locator('[data-f=title]').fill('Maths Mastery Curriculum');
+    await pr.locator('[data-f=company]').fill('Riverdale High School');
+    await pr.locator('[data-f=details]').fill('Designed a Year 7 scheme of work used by 6 teachers');
+    await page.click('[data-add-rep=volunteering]');
+    const vo = page.locator('.rep-row[data-rep=volunteering]').first();
+    await vo.locator('[data-f=title]').fill('Reading Volunteer');
+    await vo.locator('[data-f=company]').fill('Austin Public Library');
+    await page.fill('#f_awards', 'Teacher of the Year nominee, 2024');
+    await page.fill('#f_references', 'Available on request');
     await page.click('[data-add-rep=education]');
     const edu = page.locator('.rep-row[data-rep=education]').first();
     await edu.locator('[data-f=qualification]').fill('BSc Mathematics with QTS');
@@ -79,8 +105,11 @@ async (page) => {
     ok(sheet.includes('Taylor Morgan') && sheet.includes('Riverdale High School') && sheet.includes('BSc Mathematics with QTS'), 'resume: preview includes details');
     ok(await page.locator('#modal .resume-sheet.tpl-classic').count() === 1, 'resume: selected classic template');
     ok(sheet.includes('QTS, 2023') && sheet.includes('Differentiated instruction'), 'resume: skills and certifications rendered');
-    ok(await page.locator('#modal .rs-entry ul.rs-bullets li').count() === 2, 'resume: experience lines become bullet points');
+    ok(await page.evaluate(() => [...document.querySelectorAll('#modal .rs-entry')].find((e) => e.querySelector('h3')?.textContent === 'Mathematics Teacher')?.querySelectorAll('ul.rs-bullets li').length) === 2, 'resume: experience lines become bullet points');
     ok(sheet.includes('Taylor Morgan') && sheet.includes('Work Experience') && sheet.includes('Professional Summary'), 'resume: standard ATS section headings');
+    const heads = await page.$$eval('#modal .resume-sheet h2', (h) => h.map((x) => x.textContent));
+    ok(heads.join('|') === 'Professional Summary|Work Experience|Projects|Volunteer Experience|Education|Skills|Certifications|Awards|Languages|References', 'sections: optional sections appear in a standard order (' + heads.join(', ') + ')');
+    ok(sheet.indexOf('Mathematics Teacher') < sheet.indexOf('Student Teacher') && sheet.includes('Maths Mastery Curriculum') && sheet.includes('Reading Volunteer') && sheet.includes('Available on request'), 'sections: saved order and optional content shown on the resume');
     await page.selectOption('#previewTpl', 'professional');
     await page.waitForSelector('#modal .resume-sheet.tpl-professional');
     await page.waitForTimeout(300);
@@ -95,8 +124,47 @@ async (page) => {
     await page.waitForTimeout(150);
     const html = await page.evaluate(async () => window.__blobs.at(-1).text());
     ok(html.includes('tpl-professional') && html.includes('.resume-sheet.tpl-professional') && !/<(table|img)\b/.test(html), 'resume: HTML download carries template styles');
+    ok(txt.includes('\nPROJECTS\nMaths Mastery Curriculum\n') && txt.includes('\nVOLUNTEER EXPERIENCE\n') && txt.includes('\nAWARDS\n- Teacher of the Year nominee, 2024') && txt.includes('\nREFERENCES\nAvailable on request'), 'sections: plain-text export includes the optional sections');
+    // Word (.docx) export: a valid package with built-in headings, real bullets, and nothing ATS software struggles with.
+    await page.click('#modal [data-action=downloadResumeWord]');
+    await page.waitForTimeout(200);
+    const docx = await page.evaluate(async () => {
+      const blob = window.__blobs.at(-1);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const view = new DataView(bytes.buffer);
+      const files = {};
+      for (let i = 0; i + 30 < bytes.length && view.getUint32(i, true) === 0x04034b50;) {
+        const size = view.getUint32(i + 18, true); const nameLen = view.getUint16(i + 26, true); const extra = view.getUint16(i + 28, true);
+        const name = new TextDecoder().decode(bytes.slice(i + 30, i + 30 + nameLen));
+        files[name] = new TextDecoder().decode(bytes.slice(i + 30 + nameLen + extra, i + 30 + nameLen + extra + size));
+        i += 30 + nameLen + extra + size;
+      }
+      const parse = (xml) => new DOMParser().parseFromString(xml, 'application/xml');
+      const bad = Object.entries(files).filter(([n, t]) => n.endsWith('.xml') || n.endsWith('.rels')).filter(([, t]) => parse(t).getElementsByTagName('parsererror').length).map(([n]) => n);
+      const doc = parse(files['word/document.xml'] || '<x/>');
+      const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      const paras = [...doc.getElementsByTagNameNS(W, 'p')].map((p) => ({ style: p.getElementsByTagNameNS(W, 'pStyle')[0]?.getAttributeNS(W, 'val') || p.getElementsByTagNameNS(W, 'pStyle')[0]?.getAttribute('w:val') || '', text: [...p.getElementsByTagNameNS(W, 't')].map((t) => t.textContent).join('') }));
+      return {
+        type: blob.type, names: Object.keys(files).sort(), bad,
+        headings: paras.filter((p) => p.style === 'Heading1').map((p) => p.text),
+        title: paras.find((p) => p.style === 'Title')?.text,
+        bullets: paras.filter((p) => p.style === 'ListBullet').map((p) => p.text),
+        h2: paras.filter((p) => p.style === 'Heading2').map((p) => p.text),
+        forbidden: /<w:(tbl|drawing|pict|txbxContent|headerReference|footerReference)\b/.test(files['word/document.xml'] || ''),
+        font: /w:ascii="Calibri"/.test(files['word/styles.xml'] || ''),
+      };
+    });
+    ok(docx.type.includes('wordprocessingml') && ['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/numbering.xml', 'word/styles.xml'].every((n) => docx.names.includes(n)) && docx.bad.length === 0, 'word: .docx package has every required part and valid XML ' + docx.bad.join(','));
+    ok(docx.title === 'Taylor Morgan' && docx.headings.join('|') === heads.join('|'), 'word: name as Title and the same section headings as Heading 1 (' + docx.headings.join(', ') + ')');
+    ok(docx.h2.slice(0, 2).join('|') === 'Mathematics Teacher|Student Teacher' && docx.bullets.includes('Mentored two new teachers.') && docx.bullets.includes('Teacher of the Year nominee, 2024'), 'word: entries in saved order with real bulleted lists');
+    ok(!docx.forbidden && docx.font, 'word: no tables, images, text boxes, headers or footers; template font (Calibri) applied');
+    // Print: tips about browser headers and footers before the print window opens.
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await page.click('#modal [data-action=printResume]');
+    await page.waitForSelector('#confirm[open]');
+    const tips = await page.textContent('#confirm');
+    ok(tips.includes('Headers and footers') && tips.includes('Save as PDF') && (await page.evaluate(() => window.__printed)) === 0, 'print tips: explain Save as PDF and turning off headers and footers before printing');
+    await page.click('#confirm-yes');
     await page.waitForTimeout(150);
     ok((await page.evaluate(() => window.__printed)) === 1, 'resume: print action invokes browser print');
     ok(await page.evaluate(() => document.body.classList.contains('printing-resume')), 'resume: print mode active');
@@ -106,6 +174,16 @@ async (page) => {
     await page.emulateMedia({ media: 'screen' });
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     ok(!(await page.evaluate(() => document.body.classList.contains('printing-resume'))), 'resume: print mode cleaned up');
+    await page.click('#modal [data-action=printResume]');
+    await page.waitForSelector('#confirm[open]');
+    await page.check('#confirm-check');
+    await page.click('#confirm-yes');
+    await page.waitForTimeout(150);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await page.click('#modal [data-action=printResume]');
+    await page.waitForTimeout(200);
+    ok((await page.evaluate(() => window.__printed)) === 3 && !(await page.isVisible('#confirm')), "print tips: \"Don't show this again\" prints straight away next time");
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await page.keyboard.press('Escape');
     await closed();
     await page.click('[data-action=duplicateResume]');

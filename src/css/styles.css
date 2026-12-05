@@ -316,6 +316,8 @@ dialog.modal::backdrop { background: rgba(15,18,50,.55); backdrop-filter: blur(3
 .rep-row .rep-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .rep-row .rep-current { flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 22px; }
 .rep-list:empty { display: none; }
+.rep-tools { display: inline-flex; gap: 2px; }
+.rep-list > .rep-row:first-child [data-move-rep="-1"], .rep-list > .rep-row:last-child [data-move-rep="1"] { opacity: .35; }
 .resume-grid .resume-card { display: flex; flex-direction: column; gap: 10px; }
 .resume-card-top { display: flex; gap: 12px; align-items: center; }
 .resume-card-top h3 { margin: 0; }
