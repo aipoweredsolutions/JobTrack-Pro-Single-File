@@ -23,7 +23,8 @@
     style.setProperty('--user-on-primary', text);
     style.setProperty('--user-navy', accent);
     style.setProperty('--user-bg', blend(accent, theme === 'dark' ? '#0e1124' : '#ffffff', theme === 'dark' ? 0.88 : 0.94));
-    style.setProperty('--user-surface-2', blend(accent, theme === 'dark' ? '#171b38' : '#f8f7fd', theme === 'dark' ? 0.88 : 0.93));
+    if (theme === 'dark') style.setProperty('--user-surface', blend(accent, '#171b38', 0.9));
+    style.setProperty('--user-surface-2', blend(accent, theme === 'dark' ? '#1d2245' : '#f8f7fd', theme === 'dark' ? 0.86 : 0.93));
     style.setProperty('--user-border', blend(accent, theme === 'dark' ? '#2a2f58' : '#e4e2f2', theme === 'dark' ? 0.78 : 0.8));
     style.setProperty('--user-sidebar-1', blend(accent, '#000000', theme === 'dark' ? 0.8 : 0.7));
     style.setProperty('--user-sidebar-2', blend(accent, '#000000', theme === 'dark' ? 0.7 : 0.56));

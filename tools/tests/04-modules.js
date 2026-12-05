@@ -142,9 +142,18 @@ async (page) => {
     await page.waitForTimeout(200);
     await page.reload(); await page.waitForSelector('body[data-ready]');
     ok(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()) === '#14b8a6', 'colours: custom dark accent survives reload');
+    // In dark mode the Profile & appearance card and its highlights follow the selected accent.
+    const darkCard = () => page.evaluate(() => {
+      const card = document.querySelector('.palette-field').closest('.card');
+      return { bg: getComputedStyle(card).backgroundColor, seg: getComputedStyle(document.querySelector('.seg button.on')).color };
+    });
+    const tinted = await darkCard();
+    ok(tinted.bg !== 'rgb(23, 27, 56)' && /^rgb\(\d+, (\d+), (\d+)\)$/.test(tinted.bg) && (() => { const [r, g, b] = tinted.bg.match(/\d+/g).map(Number); return g > r && b > r; })(), 'colours: dark-mode settings card is tinted with the teal accent (' + tinted.bg + ')');
+    ok(!/0\.76|207, 200, 255/.test(tinted.seg) && (() => { const v = tinted.seg.match(/[\d.]+/g).map(Number); const [r, g] = v[0] <= 1 && v.length > 3 ? v.slice(0, 3).map((x) => x * 255) : v; return g > r; })(), 'colours: selected theme button text uses the accent in dark mode (' + tinted.seg + ')');
     await page.click('[data-action=paletteReset]');
     await page.waitForTimeout(150);
     ok(await page.evaluate(() => !localStorage.getItem('jt_palette') && getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#9d8fff'), 'colours: reset restores default dark accent');
+    ok((await darkCard()).bg === 'rgb(23, 27, 56)', 'colours: reset restores the default dark card colour');
     // Dark mode must darken every background behind the content, including the resume panels.
     const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
     const bgs = await page.evaluate(() => ({ html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor }));

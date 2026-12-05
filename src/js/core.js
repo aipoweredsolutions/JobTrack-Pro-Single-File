@@ -68,7 +68,7 @@ export function applyPalette(resolvedTheme) {
   const stored = prefs.get('palette', {});
   const value = stored && HEX.test(stored[resolvedTheme] || '') ? String(stored[resolvedTheme]).toLowerCase() : '';
   const root = document.documentElement.style;
-  const names = ['--user-accent', '--user-primary', '--user-primary-h', '--user-on-primary', '--user-navy', '--user-bg', '--user-surface-2', '--user-border', '--user-sidebar-1', '--user-sidebar-2'];
+  const names = ['--user-accent', '--user-primary', '--user-primary-h', '--user-on-primary', '--user-navy', '--user-bg', '--user-surface', '--user-surface-2', '--user-border', '--user-sidebar-1', '--user-sidebar-2'];
   for (const name of names) root.removeProperty(name);
   if (!value) return;
   const accent = value;
@@ -80,7 +80,8 @@ export function applyPalette(resolvedTheme) {
   root.setProperty('--user-on-primary', readableText(accent));
   root.setProperty('--user-navy', accent);
   root.setProperty('--user-bg', mix(accent, dark ? '#0e1124' : '#ffffff', dark ? 0.88 : 0.94));
-  root.setProperty('--user-surface-2', mix(accent, dark ? '#171b38' : '#f8f7fd', dark ? 0.88 : 0.93));
+  if (dark) root.setProperty('--user-surface', mix(accent, '#171b38', 0.9)); // light-mode cards stay white
+  root.setProperty('--user-surface-2', mix(accent, dark ? '#1d2245' : '#f8f7fd', dark ? 0.86 : 0.93));
   root.setProperty('--user-border', mix(accent, dark ? '#2a2f58' : '#e4e2f2', dark ? 0.78 : 0.8));
   root.setProperty('--user-sidebar-1', mix(accent, '#000000', dark ? 0.8 : 0.7));
   root.setProperty('--user-sidebar-2', mix(accent, '#000000', dark ? 0.7 : 0.56));
