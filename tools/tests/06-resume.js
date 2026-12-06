@@ -271,6 +271,30 @@ async (page) => {
     await page.setInputFiles('#resumeFile', { name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
     await page.waitForTimeout(250);
     ok((await page.textContent('#toasts')).includes('PDF'), 'upload: a PDF is refused and the user is told to save as Word or text');
+    await page.click('.resume-card:has-text("Mathematics Teacher Resume") [data-action=editResume]');
+    await page.waitForSelector('#resumeLive .resume-sheet');
+    ok((await page.textContent('#resumeLive')).includes('Taylor Morgan'), 'editor: live preview shows the resume while you edit');
+    await page.fill('#f_summary', 'A short summary.');
+    await page.waitForTimeout(50);
+    ok((await page.textContent('#resumeLive')).includes('A short summary.'), 'editor: live preview updates as you type');
+    ok(/About [1-3] pages?/.test(await page.textContent('#resumeFit')), 'editor: page length is shown (' + (await page.textContent('#resumeFit')) + ')');
+    await page.fill('#f_customTitle', 'Publications');
+    await page.fill('#f_customBody', 'A classroom research note, 2024');
+    await page.waitForTimeout(50);
+    ok((await page.textContent('#resumeLive')).includes('Publications'), 'editor: an extra section appears in the preview');
+    await page.evaluate(async () => {
+      const s = window.__jt?.store || await import('/js/store.js');
+      await s.save('applications', { title: 'Literacy Coach', company: 'North School', status: 'applied', description: 'This role needs phonics leadership and family partnership.' });
+    });
+    await page.click('#modal [data-close]');
+    await closed();
+    await page.click('.resume-card:has-text("Mathematics Teacher Resume") [data-action=editResume]');
+    await page.waitForSelector('#resumeMatch');
+    await page.locator('#modal .check-list input').first().check();
+    await page.waitForTimeout(50);
+    ok((await page.textContent('#resumeMatch')).toLowerCase().includes('phonics'), 'editor: job match lists a description word that is not on the resume');
+    await page.click('#modal [data-close]');
+    await closed();
     ok(errs.length === 0, 'no page errors: ' + errs.join(' / '));
   } catch (e) {
     log.push('ERROR after "' + globalThis.__last + '": ' + e.message.split('\n')[0]);

@@ -1,7 +1,7 @@
 import { state, save, remove } from '../store.js';
 import { esc, $, $$, fmtDate, toISO, safeUrl, download } from '../util.js';
 import { icon } from '../icons.js';
-import { field, opts, formModal, openModal, closeModal, confirmBox, toast, pageHeader, emptyState } from '../ui.js';
+import { field, opts, formModal, openModal, closeModal, confirmBox, toast, pageHeader, emptyState, readForm } from '../ui.js';
 import { actions, changes, rerender, go, prefs } from '../core.js';
 import { resumeDocx } from '../resume-docx.js';
 import { readResumeFile } from '../resume-import.js';
@@ -155,7 +155,7 @@ const SAMPLE = {
 function emptyResume(template = 'modern') {
   return {
     id: '', name: '', fullName: '', role: '', email: '', phone: '', location: '', website: '', linkedin: '', summary: '',
-    experience: [], projects: [], volunteering: [], education: [], skills: '', certifications: '', languages: '', awards: '', references: '', appIds: [], template: tplId(template), accent: DEFAULT_ACCENT,
+    experience: [], projects: [], volunteering: [], education: [], skills: '', certifications: '', languages: '', awards: '', references: '', customTitle: '', customBody: '', appIds: [], template: tplId(template), accent: DEFAULT_ACCENT,
   };
 }
 
@@ -278,6 +278,9 @@ export function resumeModel(r) {
   if (awards.length) add('Awards', { list: awards });
   const langs = textList(r.languages);
   if (langs.length) add('Languages', { text: langs.join(', ') });
+  const customTitle = String(r.customTitle || '').trim().slice(0, 40);
+  const customBody = String(r.customBody || '').trim();
+  if (customTitle && customBody) add(customTitle, { text: customBody });
   if (r.references && r.references.trim()) add('References', { text: r.references.trim() });
   return {
     name: r.fullName || 'Your name',
@@ -306,6 +309,7 @@ export function resumeMarkup(r, tplOverride) {
     section('Work Experience', exp),
     section('Projects', proj),
     section('Volunteer Experience', vol),
+    (String(r.customTitle || '').trim() && String(r.customBody || '').trim()) ? section(String(r.customTitle).trim().slice(0, 40), `<p class="rs-text">${esc(String(r.customBody).trim())}</p>`) : '',
   ];
   const side = [
     section('Education', edu),
@@ -458,6 +462,78 @@ function templatePicker(current) {
   return `<fieldset class="span2 rt-options"><legend>Template</legend><div class="rt-option-grid">${TEMPLATES.map((t) => `<label class="rt-option"><input type="radio" name="template" value="${t.value}" ${t.value === current ? 'checked' : ''}><span><b>${esc(t.label)}</b><small>${esc(t.desc)}</small></span></label>`).join('')}</div></fieldset>`;
 }
 
+const GAP_STOP = new Set('about after again also and are because been before being both can could does each from have having into just more most must need only other over same should some such than that their them then there these they this those through under very was were what when where which while with would your'.split(' '));
+
+/** Words from a job description that do not appear anywhere on the resume. */
+export function jobGaps(resumePlain, jobText) {
+  const words = (s) => String(s || '').toLowerCase().match(/[a-z][a-z0-9+.#]{4,}/g) || [];
+  const have = new Set(words(resumePlain));
+  const missing = [];
+  const seen = new Set();
+  for (const word of words(jobText)) {
+    if (GAP_STOP.has(word) || have.has(word) || seen.has(word)) continue;
+    seen.add(word);
+    missing.push(word);
+    if (missing.length === 8) break;
+  }
+  return missing;
+}
+
+function draftResume(form, base) {
+  const d = readForm(form);
+  return {
+    ...base,
+    name: d.name || '', role: d.role || '', fullName: d.fullName || '', email: d.email || '', phone: d.phone || '', location: d.location || '',
+    website: d.website || '', linkedin: d.linkedin || '', template: tplId(d.template), accent: accentOf(d.accent), summary: d.summary || '',
+    skills: d.skills || '', certifications: d.certifications || '', languages: d.languages || '', awards: d.awards || '', references: d.references || '',
+    customTitle: d.customTitle || '', customBody: d.customBody || '', appIds: d.appIds || [],
+    experience: collectRows(form, 'experience'), projects: collectRows(form, 'projects'),
+    volunteering: collectRows(form, 'volunteering'), education: collectRows(form, 'education'),
+  };
+}
+
+function pageCountOf(sheet) {
+  const width = sheet.offsetWidth;
+  if (!width) return 1;
+  return Math.max(1, Math.ceil((sheet.scrollHeight - 2) / (width * (297 / 210))));
+}
+
+function refreshEditorPreview(form, base) {
+  const rec = draftResume(form, base);
+  const host = form.querySelector('#resumeLive');
+  if (!host) return rec;
+  host.innerHTML = resumeMarkup(rec);
+  const sheet = host.querySelector('.resume-sheet');
+  const pages = pageCountOf(sheet);
+  const fit = form.querySelector('#resumeFit');
+  if (fit) {
+    const two = tplId(rec.template) === 'twocolumn';
+    fit.textContent = pages === 1 ? 'About 1 page' : `About ${pages} pages`;
+    fit.className = pages > 2 ? 'chip chip-warn' : 'chip chip-ok';
+    fit.title = two ? 'Two Column is best when you send the resume to a person. A one-column template is safer for online applications.' : 'Most employers prefer one or two pages.';
+  }
+  const checks = [];
+  if (!rec.fullName) checks.push('Add your name');
+  else if (!rec.email && !rec.phone) checks.push('Add an email or phone number');
+  if (!rec.summary) checks.push('Add a short summary');
+  if (!rec.experience.length) checks.push('Add at least one job');
+  if (tplId(rec.template) === 'twocolumn') checks.push('Two Column: use a one-column template for online applications');
+  const box = form.querySelector('#resumeChecks');
+  if (box) box.innerHTML = checks.length ? checks.map((c) => `<li>${esc(c)}</li>`).join('') : '<li>Ready to save. Preview, then download PDF or Word.</li>';
+  const linked = (rec.appIds || []).map((id) => state.applications.find((a) => a.id === id)).filter((a) => a?.description);
+  const match = form.querySelector('#resumeMatch');
+  if (match) {
+    if (!linked.length) match.innerHTML = '<p class="small muted">Tick an application below to see words from its job description that are not on this resume yet.</p>';
+    else {
+      const gaps = jobGaps(resumeText(rec), linked.map((a) => a.description).join('\n'));
+      match.innerHTML = gaps.length
+        ? `<p class="small"><b>Not on this resume yet</b> from ${esc(linked[0].title)}: ${gaps.map((w) => `<span class="chip">${esc(w)}</span>`).join(' ')}</p><p class="small muted">Add a word only where it is true for you.</p>`
+        : `<p class="small">The wording in ${esc(linked.map((a) => a.title).join(', '))} already appears on this resume, or the job description has no extra words to match.</p>`;
+    }
+  }
+  return rec;
+}
+
 export function openResumeEditor(existing = null, template = 'modern') {
   const base = existing ? { ...emptyResume(), ...existing } : emptyResume(template);
   base.template = tplId(base.template);
@@ -465,8 +541,8 @@ export function openResumeEditor(existing = null, template = 'modern') {
   const apps = [...state.applications].sort((a, b) => a.company.localeCompare(b.company));
   const resume = { ...base };
   formModal({
-    title: isEdit ? 'Edit resume' : 'Create resume', size: 'lg', submitText: isEdit ? 'Save resume' : 'Create resume',
-    body: `<p class="muted">Fill in what you have now and refine it later. Keep the resume version name specific to the role when you apply.</p>
+    title: isEdit ? 'Edit resume' : 'Create resume', size: 'xl', submitText: isEdit ? 'Save resume' : 'Create resume',
+    body: `<div class="resume-work"><div class="resume-work-form"><p class="muted">What you type shows in the preview straight away. Nothing is saved until you click ${isEdit ? 'Save' : 'Create'}.</p>
       <div class="form-grid">
         ${field({ label: 'Resume name', name: 'name', value: base.name, required: true, placeholder: 'e.g. Mathematics Teacher resume', help: 'A name for this version, not printed on the resume.' })}
         ${field({ label: 'Target role', name: 'role', value: base.role, placeholder: 'e.g. Mathematics Teacher' })}
@@ -490,9 +566,18 @@ export function openResumeEditor(existing = null, template = 'modern') {
         ${field({ label: 'Languages', name: 'languages', type: 'textarea', rows: 2, value: base.languages, placeholder: 'English, Spanish' })}
         ${field({ label: 'Awards (optional)', name: 'awards', type: 'textarea', rows: 2, value: base.awards, placeholder: 'Teacher of the Year nominee, 2024', help: 'One per line.' })}
         ${field({ label: 'References (optional)', name: 'references', type: 'textarea', rows: 2, value: base.references, placeholder: 'Available on request', help: 'Leave empty to leave the section out. Only include contact details with the person\'s permission.' })}
+        ${field({ label: 'Extra section title (optional)', name: 'customTitle', value: base.customTitle, placeholder: 'e.g. Publications', help: 'Use this for a heading the standard sections do not cover.' })}
+        ${field({ label: 'Extra section text', name: 'customBody', type: 'textarea', rows: 3, value: base.customBody, placeholder: 'One point per line.' })}
       </fieldset>
-      ${apps.length ? `<fieldset class="form-section"><legend>Link to applications</legend><div class="check-list">${apps.map((a) => `<label class="check"><input type="checkbox" name="appIds[]" value="${a.id}" ${(base.appIds || []).includes(a.id) ? 'checked' : ''}> ${esc(a.title)} — ${esc(a.company)}</label>`).join('')}</div></fieldset>` : ''}`,
+      ${apps.length ? `<fieldset class="form-section"><legend>Link to applications</legend><div class="check-list">${apps.map((a) => `<label class="check"><input type="checkbox" name="appIds[]" value="${a.id}" ${(base.appIds || []).includes(a.id) ? 'checked' : ''}> ${esc(a.title)} — ${esc(a.company)}</label>`).join('')}</div></fieldset>` : ''}</div>
+      <aside class="resume-live" aria-label="Live resume preview"><div class="resume-live-top"><b>Live preview</b><span id="resumeFit" class="chip">About 1 page</span></div>
+        <div class="resume-live-frame"><div id="resumeLive"></div></div>
+        <ul id="resumeChecks" class="resume-checks"></ul>
+        <div id="resumeMatch"></div></aside></div>`,
     onMount: (dlg, form) => {
+      const refresh = () => refreshEditorPreview(form, resume);
+      form.addEventListener('input', refresh);
+      form.addEventListener('change', refresh);
       form.addEventListener('click', (e) => {
         const add = e.target.closest('[data-add-rep]');
         if (add) {
@@ -500,6 +585,7 @@ export function openResumeEditor(existing = null, template = 'modern') {
           const list = form.querySelector(`[data-rep-list="${kind}"]`);
           list.insertAdjacentHTML('beforeend', (ROW_BUILDERS[kind] || expRow)());
           list.lastElementChild.querySelector('input')?.focus();
+          refresh();
         }
         const move = e.target.closest('[data-move-rep]');
         if (move) {
@@ -512,11 +598,13 @@ export function openResumeEditor(existing = null, template = 'modern') {
             const kind = REP_KINDS[row.dataset.rep] || 'Entry';
             const list = [...row.parentElement.children];
             toast(`${kind} moved to position ${list.indexOf(row) + 1} of ${list.length}.`, 'info');
+            refresh();
           }
         }
         const del = e.target.closest('[data-remove-rep]');
-        if (del) del.closest('.rep-row').remove();
+        if (del) { del.closest('.rep-row').remove(); refresh(); }
       });
+      refresh();
     },
     onSubmit: async (d) => {
       const errors = {};
@@ -531,6 +619,7 @@ export function openResumeEditor(existing = null, template = 'modern') {
         name: d.name, role: d.role, fullName: d.fullName, email: d.email, phone: d.phone, location: d.location,
         website: d.website, linkedin: d.linkedin, template: tplId(d.template), accent: accentOf(d.accent), summary: d.summary,
         skills: d.skills, certifications: d.certifications, languages: d.languages, awards: d.awards || '', references: d.references || '',
+        customTitle: (d.customTitle || '').trim().slice(0, 40), customBody: d.customBody || '',
         appIds: d.appIds || [],
         experience: collectRows(document.getElementById('modal'), 'experience'),
         projects: collectRows(document.getElementById('modal'), 'projects'),

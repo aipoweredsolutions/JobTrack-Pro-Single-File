@@ -247,7 +247,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid color-mix(in srgb
 
 /* ---------- Dialogs / toasts ---------- */
 dialog.modal { border: 0; padding: 0; background: transparent; color: var(--text); max-width: calc(100vw - 24px); width: 640px; max-height: calc(100dvh - 24px); overflow: visible; }
-dialog.modal-sm { width: 440px; } dialog.modal-lg { width: 860px; }
+dialog.modal-sm { width: 440px; } dialog.modal-lg { width: 860px; } dialog.modal-xl { width: min(1180px, calc(100vw - 24px)); }
 dialog.modal::backdrop { background: rgba(15,18,50,.55); backdrop-filter: blur(3px); animation: fade .2s; }
 .modal-card { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-lg); animation: pop .2s ease; margin: 0; } @keyframes pop { from { opacity: 0; transform: scale(.97) translateY(8px); } }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); } .modal-head h2 { margin: 0; font-size: 1.15rem; }
@@ -323,6 +323,15 @@ dialog.modal::backdrop { background: rgba(15,18,50,.55); backdrop-filter: blur(3
 .resume-card-top h3 { margin: 0; }
 .resume-card .row-actions { margin-top: auto; flex-wrap: wrap; align-items: center; }
 .resume-card-foot { border-top: 1px solid var(--border); padding-top: 8px; }
+.resume-work { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.resume-live { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; }
+.resume-live-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.resume-live-frame { position: relative; height: 430px; overflow: hidden; border-radius: 10px; border: 1px solid var(--border); background: var(--sheet-backdrop); }
+#resumeLive { position: absolute; top: 10px; left: 50%; width: 210mm; transform: translateX(-50%) scale(.36); transform-origin: top center; }
+.resume-checks { margin: 0; padding-left: 18px; color: var(--muted); font-size: .8rem; }
+.resume-checks li { margin: 2px 0; }
+#resumeMatch .chip { margin: 2px 4px 2px 0; }
+@media (max-width: 900px) { .resume-work { grid-template-columns: 1fr; } .resume-live { position: static; } }
 .resume-preview { background: var(--sheet-backdrop); padding: 22px; border-radius: 10px; overflow: auto; }
 .rt-gallery { margin-top: 28px; }
 .rt-gallery-head h2 { margin: 0 0 4px; font-size: 1.15rem; }
