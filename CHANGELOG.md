@@ -2,6 +2,9 @@
 
 ## Unreleased – Single-File Edition
 
+- Resume templates: stronger type, accent rules and spacing so each of the seven designs is easier to tell apart, while the six one-column templates stay single-column text.
+- Download PDF and Download Word are the two main resume downloads. PDF uses the on-screen design through the browser's Save as PDF step. Word stays a .docx file.
+- Upload a Word (.docx) or plain-text resume to fill the editor and edit it. PDF uploads are refused, with instructions to save as Word or text first, because PDF text cannot be read reliably.
 - Resume templates: clicking a template in the gallery (or its new Preview button) opens a full-size preview with sample content, Previous / Next to compare templates and "Use template". Thumbnails now show the whole first page.
 - Added a Two Column resume template with a shaded sidebar for education, skills, certifications, awards and languages. Main content comes first in the page so copied or extracted text stays in order; on phones the columns stack; Word export is one column. Gallery cards mark templates as "ATS-friendly" or "2 columns".
 - Resume builder: Word (.docx) export with built-in Word headings and real bullet lists, styled per template; move up/down buttons to reorder experience, project, volunteer and education entries; optional Projects, Volunteer Experience, Awards and References sections (in the preview, PDF, HTML, plain-text and Word outputs, and in backups); a short guide before printing that explains choosing Save as PDF and turning off the browser's headers and footers, with "Don't show this again".

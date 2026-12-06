@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { field, opts, formModal, openModal, closeModal, confirmBox, toast, pageHeader, emptyState } from '../ui.js';
 import { actions, changes, rerender, go, prefs } from '../core.js';
 import { resumeDocx } from '../resume-docx.js';
+import { readResumeFile } from '../resume-import.js';
 
 // Six one-column templates follow common applicant tracking system (ATS) guidelines:
 // real text, standard section headings, web-safe fonts, simple bullets, and no tables,
@@ -31,52 +32,56 @@ export const RESUME_CSS = `
 .resume-sheet *{box-sizing:border-box}
 .resume-sheet h1,.resume-sheet h2,.resume-sheet h3,.resume-sheet p,.resume-sheet ul{margin:0}
 .resume-sheet a{color:inherit;text-decoration:none}
-.resume-sheet .rs-head{padding-bottom:12px}
-.resume-sheet .rs-head h1{font-size:28px;line-height:1.15;font-weight:700}
-.resume-sheet .rs-role{margin-top:3px;font-size:15px;font-weight:600}
-.resume-sheet .rs-contact{margin-top:6px;font-size:12.5px;color:#374151}
-.resume-sheet .rs-section{margin-top:16px}
-.resume-sheet .rs-section>h2{margin-bottom:8px;padding-bottom:3px;font-size:13.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;break-after:avoid;page-break-after:avoid}
-.resume-sheet .rs-entry{margin-top:10px;break-inside:avoid;page-break-inside:avoid}
+.resume-sheet .rs-head{padding-bottom:14px}
+.resume-sheet .rs-head h1{font-size:32px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
+.resume-sheet .rs-role{margin-top:5px;font-size:15px;font-weight:600;letter-spacing:.01em}
+.resume-sheet .rs-contact{margin-top:8px;font-size:12.5px;color:#374151;letter-spacing:.01em}
+.resume-sheet .rs-section{margin-top:18px}
+.resume-sheet .rs-section>h2{margin-bottom:9px;padding-bottom:4px;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;break-after:avoid;page-break-after:avoid}
+.resume-sheet .rs-entry{margin-top:12px;break-inside:avoid;page-break-inside:avoid}
 .resume-sheet .rs-section>h2+.rs-entry{margin-top:0}
-.resume-sheet .rs-entry h3{font-size:14px;font-weight:700}
-.resume-sheet .rs-meta{font-size:12.5px;color:#374151}
+.resume-sheet .rs-entry+.rs-entry{padding-top:10px;border-top:1px solid #e6e8ef}
+.resume-sheet .rs-entry h3{font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+.resume-sheet .rs-meta{margin-top:1px;font-size:12.5px;color:#374151}
 .resume-sheet .rs-org{font-weight:600}
 .resume-sheet .rs-text{white-space:pre-wrap}
 .resume-sheet .rs-entry .rs-text{margin-top:4px}
 .resume-sheet .rs-bullets{margin-top:4px;padding-left:18px}
 .resume-sheet .rs-bullets li{margin:2px 0}
 
-.resume-sheet.tpl-modern .rs-head{border-bottom:3px solid var(--ra)}
+.resume-sheet.tpl-modern .rs-head{border-bottom:4px solid var(--ra)}
 .resume-sheet.tpl-modern .rs-head h1{color:var(--ra)}
-.resume-sheet.tpl-modern .rs-section>h2{color:var(--ra);border-bottom:1px solid #d1d5db}
+.resume-sheet.tpl-modern .rs-role{color:var(--ra)}
+.resume-sheet.tpl-modern .rs-section>h2{color:var(--ra);border-bottom:2px solid var(--ra)}
+.resume-sheet.tpl-modern .rs-entry h3{color:#111827}
 
 .resume-sheet.tpl-classic{font-family:Georgia,"Times New Roman",Times,serif}
-.resume-sheet.tpl-classic .rs-head{text-align:center;border-bottom:1px solid #1f2430}
-.resume-sheet.tpl-classic .rs-head h1{font-size:30px;font-weight:400;letter-spacing:.02em}
-.resume-sheet.tpl-classic .rs-role{font-weight:400;font-style:italic}
-.resume-sheet.tpl-classic .rs-section>h2{text-align:center;color:var(--ra);font-size:13px;letter-spacing:.12em;border-bottom:1px solid #d1d5db}
+.resume-sheet.tpl-classic .rs-head{text-align:center;border-bottom:1px solid #1f2430;padding-bottom:16px}
+.resume-sheet.tpl-classic .rs-head h1{font-size:34px;font-weight:400;letter-spacing:.04em}
+.resume-sheet.tpl-classic .rs-role{font-weight:400;font-style:italic;color:#374151}
+.resume-sheet.tpl-classic .rs-section>h2{text-align:center;color:var(--ra);font-size:13px;letter-spacing:.18em;border-bottom:1px solid #d1d5db}
+.resume-sheet.tpl-classic .rs-entry+.rs-entry{border-top:0;padding-top:0}
 
 .resume-sheet.tpl-professional{font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:14px}
-.resume-sheet.tpl-professional .rs-head{border-left:6px solid var(--ra);padding:2px 0 4px 14px;margin-bottom:4px}
-.resume-sheet.tpl-professional .rs-head h1{font-size:30px}
-.resume-sheet.tpl-professional .rs-role{color:var(--ra)}
-.resume-sheet.tpl-professional .rs-section>h2{padding:4px 8px;background:#f1f3f8;border-left:4px solid var(--ra);color:#111827;font-size:15px;text-transform:none;letter-spacing:0}
+.resume-sheet.tpl-professional .rs-head{border-left:8px solid var(--ra);padding:4px 0 6px 16px;margin-bottom:2px}
+.resume-sheet.tpl-professional .rs-head h1{font-size:34px;letter-spacing:-.03em}
+.resume-sheet.tpl-professional .rs-role{color:var(--ra);text-transform:uppercase;letter-spacing:.08em;font-size:13px}
+.resume-sheet.tpl-professional .rs-section>h2{padding:5px 10px;background:#f1f3f8;border-left:5px solid var(--ra);color:#111827;font-size:15px;text-transform:none;letter-spacing:0}
 
 .resume-sheet.tpl-executive{padding:20mm;font-family:Garamond,"EB Garamond","Palatino Linotype",Palatino,Georgia,serif;font-size:14.5px}
 .resume-sheet.tpl-executive .rs-head{text-align:center;border-bottom:3px double var(--ra);padding-bottom:14px}
-.resume-sheet.tpl-executive .rs-head h1{font-size:32px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--ra)}
+.resume-sheet.tpl-executive .rs-head h1{font-size:34px;font-weight:600;text-transform:uppercase;letter-spacing:.16em;color:var(--ra)}
 .resume-sheet.tpl-executive .rs-role{font-size:16px;font-weight:400;font-style:italic}
 .resume-sheet.tpl-executive .rs-section{margin-top:18px}
 .resume-sheet.tpl-executive .rs-section>h2{color:var(--ra);font-weight:600;letter-spacing:.16em;border-bottom:1px solid var(--ra)}
 .resume-sheet.tpl-executive .rs-entry h3{font-size:15px}
 
 .resume-sheet.tpl-minimal{padding:20mm;color:#111;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
-.resume-sheet.tpl-minimal .rs-head h1{font-size:26px;font-weight:600;letter-spacing:-.01em}
+.resume-sheet.tpl-minimal .rs-head h1{font-size:34px;font-weight:600;letter-spacing:-.03em}
 .resume-sheet.tpl-minimal .rs-role{font-weight:400;color:#444}
 .resume-sheet.tpl-minimal .rs-contact,.resume-sheet.tpl-minimal .rs-meta{color:#555}
 .resume-sheet.tpl-minimal .rs-section{margin-top:20px}
-.resume-sheet.tpl-minimal .rs-section>h2{color:#111;font-size:12px;font-weight:600;letter-spacing:.14em}
+.resume-sheet.tpl-minimal .rs-section>h2{color:#111;font-size:11.5px;font-weight:600;letter-spacing:.18em;border-bottom:1px solid #111}
 
 .resume-sheet.tpl-compact{padding:12mm 14mm;font-size:12px;line-height:1.35}
 .resume-sheet.tpl-compact .rs-head{border-bottom:2px solid var(--ra);padding-bottom:8px}
@@ -93,10 +98,12 @@ export const RESUME_CSS = `
 /* Two Column: main content first in the page, shown on the right; sidebar on the left */
 .resume-sheet.tpl-twocolumn{display:grid;grid-template-rows:auto 1fr;padding:0;font-size:13px}
 .resume-sheet.tpl-twocolumn .rs-head{padding:15mm 14mm 6mm;border-bottom:3px solid var(--ra)}
-.resume-sheet.tpl-twocolumn .rs-head h1{font-size:30px;color:var(--ra)}
-.resume-sheet.tpl-twocolumn .rs-cols{display:grid;grid-template-columns:66mm minmax(0,1fr);grid-template-areas:"side main"}
-.resume-sheet.tpl-twocolumn .rs-main{grid-area:main;padding:6mm 14mm 14mm 8mm;min-width:0}
-.resume-sheet.tpl-twocolumn .rs-side{grid-area:side;padding:6mm 7mm 14mm 14mm;background:color-mix(in srgb,var(--ra) 8%,#fff);font-size:12.5px;min-width:0;overflow-wrap:anywhere}
+.resume-sheet.tpl-twocolumn .rs-head h1{font-size:34px;color:var(--ra);letter-spacing:-.03em}
+.resume-sheet.tpl-twocolumn .rs-role{color:var(--ra)}
+.resume-sheet.tpl-twocolumn .rs-cols{display:grid;grid-template-columns:68mm minmax(0,1fr);grid-template-areas:"side main"}
+.resume-sheet.tpl-twocolumn .rs-main{grid-area:main;padding:7mm 14mm 14mm 9mm;min-width:0}
+.resume-sheet.tpl-twocolumn .rs-side{grid-area:side;padding:7mm 8mm 14mm 12mm;background:color-mix(in srgb,var(--ra) 11%,#fff);font-size:12.5px;min-width:0;overflow-wrap:anywhere}
+.resume-sheet.tpl-twocolumn .rs-entry+.rs-entry{border-top-color:color-mix(in srgb,var(--ra) 18%,#fff)}
 .resume-sheet.tpl-twocolumn .rs-section>h2{color:var(--ra);border-bottom:1px solid #d1d5db}
 .resume-sheet.tpl-twocolumn .rs-side .rs-section>h2{border-bottom-color:color-mix(in srgb,var(--ra) 30%,#fff)}
 .resume-sheet.tpl-twocolumn .rs-side .rs-section:first-child,.resume-sheet.tpl-twocolumn .rs-main .rs-section:first-child{margin-top:0}
@@ -377,13 +384,13 @@ function downloadWord(r) {
 async function printWithTips(r) {
   if (!prefs.get('resumePrintTipsOff', false)) {
     const res = await confirmBox({
-      title: 'Before you save the PDF',
-      message: `In the print window that opens next:<br>
+      title: 'Download PDF',
+      message: `Your browser saves the PDF from its print window, using the template you see on screen.<br>
         <b>1.</b> Set <b>Destination</b> (or <b>Printer</b>) to <b>Save as PDF</b>.<br>
         <b>2.</b> Open <b>More settings</b> and untick <b>Headers and footers</b>, so the date and page address are not printed on your resume.<br>
         <b>3.</b> Keep <b>Margins</b> on <b>Default</b> and tick <b>Background graphics</b> to keep the accent colours.<br>
         <span class="muted small">Safari: untick <b>Print headers and footers</b>. Firefox: set <b>Headers &amp; footers</b> to blank under <b>More settings</b>.</span>`,
-      confirmText: 'Open print window',
+      confirmText: 'Continue to save PDF',
       checkbox: { label: "Don't show this again", checked: false },
     });
     if (!res) return;
@@ -399,7 +406,8 @@ function card(r) {
     <div class="badges">${apps.length ? apps.map((a) => `<span class="chip">${esc(a.company)}</span>`).join('') : '<span class="muted small">Not linked to an application</span>'}</div>
     <div class="resume-card-foot muted small">Updated ${fmtDate(dateOf(r))}</div>
     <div class="row-actions"><button class="btn btn-sm btn-primary" data-action="previewResume" data-id="${r.id}">${icon('file', 15)} Preview</button>
-      <button class="btn btn-sm" data-action="printResume" data-id="${r.id}">${icon('print', 15)} Print / PDF</button>
+      <button class="btn btn-sm" data-action="printResume" data-id="${r.id}" title="Opens the print window. Choose Save as PDF.">${icon('download', 15)} PDF</button>
+      <button class="btn btn-sm" data-action="downloadResumeWord" data-id="${r.id}" title="Download a Word document (.docx)">${icon('download', 15)} Word</button>
       <button class="icon-btn" data-action="duplicateResume" data-id="${r.id}" aria-label="Duplicate ${esc(r.name)}" title="Duplicate">${icon('copy', 17)}</button>
       <button class="icon-btn danger" data-action="deleteResume" data-id="${r.id}" aria-label="Delete ${esc(r.name)}" title="Delete">${icon('trash', 17)}</button></div></article>`;
 }
@@ -433,10 +441,11 @@ function previewTemplate(id) {
 
 export function render() {
   const list = [...state.resumes].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  return `${pageHeader('Resume builder', 'Build a polished resume from your experience. Save it on this device and print to PDF.', `<button class="btn btn-primary" data-action="newResume">${icon('plus', 18)} New resume</button>`)}
+  const upload = `<button class="btn" data-action="pickResumeFile">${icon('upload', 18)} Upload resume</button><input id="resumeFile" class="sr-only" type="file" accept=".docx,.txt,.text,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" data-change="resumeFile" aria-label="Upload a Word or text resume">`;
+  return `${pageHeader('Resume builder', 'Pick a template, or upload a resume you already have and edit it. Download Word or PDF when it is ready.', `<button class="btn btn-primary" data-action="newResume">${icon('plus', 18)} New resume</button>${upload}`)}
     ${list.length ? `<div class="card-grid resume-grid">${list.map(card).join('')}</div>` : emptyState({
-      ic: 'file', title: 'Create your first resume', text: 'Choose a template below, add your experience and education, then preview, print or save it as a PDF. Your resume is stored only on this device.',
-      actions: `<button class="btn btn-primary" data-action="newResume">${icon('plus', 18)} Create resume</button>`,
+      ic: 'file', title: 'Create your first resume', text: 'Choose a template below, or upload a Word (.docx) or text resume and we’ll fill in what we can read. Download it as Word or PDF. Your resume is stored only on this device.',
+      actions: `<button class="btn btn-primary" data-action="newResume">${icon('plus', 18)} Create resume</button><button class="btn" data-action="pickResumeFile">${icon('upload', 18)} Upload resume</button>`,
     })}
     <section class="rt-gallery" aria-labelledby="rtGalleryTitle">
       <div class="rt-gallery-head"><h2 id="rtGalleryTitle">Resume templates</h2><p class="muted small">Click a template to see it full size. The ${ONE_COLUMN} one-column templates use standard section headings, real text and web-safe fonts, following common ATS (applicant tracking system) guidelines. Two Column suits resumes you send to people directly. You can switch template at any time without retyping anything.</p></div>
@@ -542,11 +551,27 @@ function previewResume(r) {
     title: r.name, size: 'lg',
     body: `<div class="rt-switch"><label for="previewTpl">Template</label><select id="previewTpl" data-change="switchResumeTemplate" data-id="${r.id}">${opts(TEMPLATES, tpl)}</select><span class="muted small">Changing the template keeps all your content and saves straight away.</span></div>
       <div class="resume-preview">${resumeMarkup(r)}</div>`,
-    footer: `<button class="btn" data-action="editResume" data-id="${r.id}">${icon('edit', 16)} Edit</button><span class="spacer"></span><button class="btn" data-action="downloadResumeText" data-id="${r.id}" title="Plain text for pasting into online application forms">${icon('download', 16)} Plain text</button><button class="btn" data-action="downloadResumeWord" data-id="${r.id}" title="Word document (.docx) for job sites that ask for Word">${icon('download', 16)} Word</button><button class="btn" data-action="downloadResume" data-id="${r.id}">${icon('download', 16)} Download HTML</button><button class="btn btn-primary" data-action="printResume" data-id="${r.id}">${icon('print', 16)} Print / Save PDF</button>`,
+    footer: `<button class="btn" data-action="editResume" data-id="${r.id}">${icon('edit', 16)} Edit</button><span class="spacer"></span><button class="btn" data-action="downloadResumeText" data-id="${r.id}" title="Plain text for pasting into online application forms">${icon('download', 16)} Plain text</button><button class="btn" data-action="downloadResume" data-id="${r.id}" title="HTML copy of this resume">${icon('download', 16)} HTML</button><button class="btn" data-action="downloadResumeWord" data-id="${r.id}" title="Download a Word document (.docx)">${icon('download', 16)} Download Word</button><button class="btn btn-primary" data-action="printResume" data-id="${r.id}" title="Save this designed resume as a PDF">${icon('download', 16)} Download PDF</button>`,
   });
 }
 
 actions.newResume = (el) => openResumeEditor(null, el?.dataset?.template);
+actions.pickResumeFile = () => document.getElementById('resumeFile')?.click();
+changes.resumeFile = async (el) => {
+  const file = el.files?.[0];
+  el.value = '';
+  if (!file) return;
+  try {
+    const imported = await readResumeFile(file);
+    const jobs = (imported.experience || []).length;
+    const edu = (imported.education || []).length;
+    if ($('#modal')?.open) closeModal();
+    setTimeout(() => openResumeEditor({ ...imported, id: '', template: 'modern' }), 0);
+    toast(`Resume read. Check it before saving${jobs || edu ? ` (${jobs} job${jobs === 1 ? '' : 's'}, ${edu} education entr${edu === 1 ? 'y' : 'ies'})` : ''}.`, 'info');
+  } catch (e) {
+    toast(e.message || 'Could not read that resume.', 'error');
+  }
+};
 actions.previewTemplate = (el) => previewTemplate(el.dataset.template);
 actions.editResume = (el) => {
   const r = getResume(el.dataset.id);

@@ -199,12 +199,19 @@ async (page) => {
     ok(docx.title === 'Taylor Morgan' && docx.headings.join('|') === heads.join('|'), 'word: name as Title and the same section headings as Heading 1 (' + docx.headings.join(', ') + ')');
     ok(docx.h2.slice(0, 2).join('|') === 'Mathematics Teacher|Student Teacher' && docx.bullets.includes('Mentored two new teachers.') && docx.bullets.includes('Teacher of the Year nominee, 2024'), 'word: entries in saved order with real bulleted lists');
     ok(!docx.forbidden && docx.font, 'word: no tables, images, text boxes, headers or footers; template font (Calibri) applied');
+    const round = await page.evaluate(async () => {
+      const blob = [...window.__blobs].reverse().find((b) => String(b.type).includes('wordprocessingml'));
+      const mod = window.__jt?.resumeImport || await import('/js/resume-import.js');
+      const rec = await mod.parseDocx(await blob.arrayBuffer(), 'x');
+      return { name: rec.fullName, job: rec.experience[0]?.title, bullet: rec.experience[0]?.details || '' };
+    });
+    ok(round.name === 'Taylor Morgan' && round.job === 'Mathematics Teacher' && round.bullet.includes('Mentored two new teachers'), 'upload: a downloaded Word resume can be read back');
     // Print: tips about browser headers and footers before the print window opens.
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await page.click('#modal [data-action=printResume]');
     await page.waitForSelector('#confirm[open]');
     const tips = await page.textContent('#confirm');
-    ok(tips.includes('Headers and footers') && tips.includes('Save as PDF') && (await page.evaluate(() => window.__printed)) === 0, 'print tips: explain Save as PDF and turning off headers and footers before printing');
+    ok(tips.includes('Headers and footers') && tips.includes('Save as PDF') && tips.includes('Download PDF') && (await page.evaluate(() => window.__printed)) === 0, 'download: PDF explains Save as PDF and turning off headers and footers');
     await page.click('#confirm-yes');
     await page.waitForTimeout(150);
     ok((await page.evaluate(() => window.__printed)) === 1, 'resume: print action invokes browser print');
@@ -247,6 +254,23 @@ async (page) => {
     await page.click('#modal [type=submit]');
     ok((await page.textContent('#e_name')).includes('required'), 'resume: validation requires a name');
     await page.click('#modal [data-close]');
+    await closed();
+    const sampleTxt = 'Taylor Upload\nMathematics Teacher\nAustin, TX | taylor.upload@example.com\n\nPROFESSIONAL SUMMARY\nReads clearly.\n\nWORK EXPERIENCE\nMathematics Teacher\nRiverdale High School | Austin, TX | Aug 2022 – Present\n- Improved scores by 18%\n\nEDUCATION\nBSc Mathematics\nUniversity of Texas | Austin, TX | 2018 – 2022\n';
+    await page.setInputFiles('#resumeFile', { name: 'taylor.txt', mimeType: 'text/plain', buffer: Buffer.from(sampleTxt) });
+    await page.waitForSelector('#f_fullName');
+    ok(await page.inputValue('#f_fullName') === 'Taylor Upload', 'upload: text resume fills the name');
+    ok(await page.inputValue('#f_email') === 'taylor.upload@example.com', 'upload: email is read from the contact line');
+    ok(await page.inputValue('.rep-row[data-rep=experience] [data-f=title]') === 'Mathematics Teacher', 'upload: job title is read');
+    ok((await page.inputValue('.rep-row[data-rep=experience] [data-f=details]')).includes('Improved scores'), 'upload: bullets are read');
+    ok(await page.inputValue('.rep-row[data-rep=education] [data-f=qualification]') === 'BSc Mathematics', 'upload: education is read');
+    await page.fill('#f_name', 'Uploaded resume');
+    await page.click('#modal [type=submit]');
+    await closed();
+    await page.waitForTimeout(300);
+    ok((await page.textContent('.resume-card')).includes('Uploaded resume'), 'upload: imported resume can be saved');
+    await page.setInputFiles('#resumeFile', { name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await page.waitForTimeout(250);
+    ok((await page.textContent('#toasts')).includes('PDF'), 'upload: a PDF is refused and the user is told to save as Word or text');
     ok(errs.length === 0, 'no page errors: ' + errs.join(' / '));
   } catch (e) {
     log.push('ERROR after "' + globalThis.__last + '": ' + e.message.split('\n')[0]);
