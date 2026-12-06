@@ -40,7 +40,7 @@ Your data is **not saved inside the HTML file**. It is saved in your browser's s
 ## What's included
 
 - The complete JobTrack Pro app in one HTML file: dashboard, applications, pipeline, interviews, follow-ups, calendar, documents, notes, companies, email templates, salary tracker and reports
-- Resume builder with six ATS-friendly templates (Modern, Classic, Professional, Executive, Minimal, Compact)
+- Resume builder with six ATS-friendly one-column templates (Modern, Classic, Professional, Executive, Minimal, Compact) and a Two Column template, each with a full-size preview
 - Sample data, backup and restore, and CSV exports
 - Privacy Policy and Terms of Use, inside the app (sidebar > Privacy / Terms)
 

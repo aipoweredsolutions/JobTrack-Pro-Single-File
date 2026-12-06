@@ -5,9 +5,10 @@ import { field, opts, formModal, openModal, closeModal, confirmBox, toast, pageH
 import { actions, changes, rerender, go, prefs } from '../core.js';
 import { resumeDocx } from '../resume-docx.js';
 
-// Six templates that follow common applicant tracking system (ATS) guidelines:
-// one column, real text, standard section headings, web-safe fonts, simple bullets,
-// and no tables, images, icons, text boxes or multi-column layouts.
+// Six one-column templates follow common applicant tracking system (ATS) guidelines:
+// real text, standard section headings, web-safe fonts, simple bullets, and no tables,
+// images, icons or text boxes. "Two Column" is a sidebar layout for reading by people; its
+// main content comes first in the page so text is still read in a sensible order.
 export const TEMPLATES = [
   { value: 'modern', label: 'Modern', desc: 'Clean sans-serif layout with an accent-coloured name and section rules.' },
   { value: 'classic', label: 'Classic', desc: 'Traditional serif type with a centred header. Suits education, law and public-sector roles.' },
@@ -15,7 +16,9 @@ export const TEMPLATES = [
   { value: 'executive', label: 'Executive', desc: 'Elegant serif with an uppercase name for senior and leadership roles.' },
   { value: 'minimal', label: 'Minimal', desc: 'Black and white with generous spacing. Ignores the accent colour.' },
   { value: 'compact', label: 'Compact', desc: 'Tighter spacing and smaller type to fit more experience on one page.' },
+  { value: 'twocolumn', label: 'Two Column', columns: 2, desc: 'Shaded sidebar for education and skills beside your experience. Best for emailing or handing to people. For online applications, a one-column template is safer with ATS software.' },
 ];
+const ONE_COLUMN = TEMPLATES.filter((t) => !t.columns).length;
 const TEMPLATE_IDS = TEMPLATES.map((t) => t.value);
 const DEFAULT_ACCENT = '#2a3170';
 const tplId = (v) => (TEMPLATE_IDS.includes(v) ? v : 'modern');
@@ -87,8 +90,23 @@ export const RESUME_CSS = `
 .resume-sheet.tpl-compact .rs-meta{font-size:11.5px}
 .resume-sheet.tpl-compact .rs-bullets li{margin:1px 0}
 
-@media print{.resume-sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-@media (max-width:640px){.resume-preview .resume-sheet{padding:16px;min-height:0;font-size:12px}}
+/* Two Column: main content first in the page, shown on the right; sidebar on the left */
+.resume-sheet.tpl-twocolumn{display:grid;grid-template-rows:auto 1fr;padding:0;font-size:13px}
+.resume-sheet.tpl-twocolumn .rs-head{padding:15mm 14mm 6mm;border-bottom:3px solid var(--ra)}
+.resume-sheet.tpl-twocolumn .rs-head h1{font-size:30px;color:var(--ra)}
+.resume-sheet.tpl-twocolumn .rs-cols{display:grid;grid-template-columns:66mm minmax(0,1fr);grid-template-areas:"side main"}
+.resume-sheet.tpl-twocolumn .rs-main{grid-area:main;padding:6mm 14mm 14mm 8mm;min-width:0}
+.resume-sheet.tpl-twocolumn .rs-side{grid-area:side;padding:6mm 7mm 14mm 14mm;background:color-mix(in srgb,var(--ra) 8%,#fff);font-size:12.5px;min-width:0;overflow-wrap:anywhere}
+.resume-sheet.tpl-twocolumn .rs-section>h2{color:var(--ra);border-bottom:1px solid #d1d5db}
+.resume-sheet.tpl-twocolumn .rs-side .rs-section>h2{border-bottom-color:color-mix(in srgb,var(--ra) 30%,#fff)}
+.resume-sheet.tpl-twocolumn .rs-side .rs-section:first-child,.resume-sheet.tpl-twocolumn .rs-main .rs-section:first-child{margin-top:0}
+.resume-sheet.tpl-twocolumn .rs-side .rs-bullets{padding-left:16px}
+
+@media print{.resume-sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.resume-sheet.tpl-twocolumn .rs-head{padding:0 0 4mm}.resume-sheet.tpl-twocolumn .rs-main{padding:5mm 0 0 7mm}.resume-sheet.tpl-twocolumn .rs-side{padding:5mm 5mm 5mm 5mm}}
+@media (max-width:640px){.resume-preview .resume-sheet{padding:16px;min-height:0;font-size:12px}
+.resume-preview .resume-sheet.tpl-twocolumn{padding:0}.resume-preview .tpl-twocolumn .rs-head,.resume-preview .tpl-twocolumn .rs-main,.resume-preview .tpl-twocolumn .rs-side{padding:16px}
+.resume-preview .tpl-twocolumn .rs-cols{grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "side"}}
 `;
 
 (function injectResumeStyles() {
@@ -274,19 +292,28 @@ export function resumeMarkup(r, tplOverride) {
   const certs = lineList(r.certifications);
   const langs = textList(r.languages);
   const contact = contactLine(r);
-  return `<article class="resume-sheet tpl-${tpl}" style="--ra:${esc(accentOf(r.accent))}">
-    <header class="rs-head"><h1>${esc(r.fullName || 'Your name')}</h1>${r.role ? `<p class="rs-role">${esc(r.role)}</p>` : ''}${contact ? `<p class="rs-contact">${contact}</p>` : ''}</header>
-    ${r.summary ? section('Professional Summary', `<p class="rs-text">${esc(r.summary)}</p>`) : ''}
-    ${section('Work Experience', exp)}
-    ${section('Projects', proj)}
-    ${section('Volunteer Experience', vol)}
-    ${section('Education', edu)}
-    ${skills.length ? section('Skills', `<p>${skills.map(esc).join(', ')}</p>`) : ''}
-    ${certs.length ? section('Certifications', `<ul class="rs-bullets">${certs.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`) : ''}
-    ${awards.length ? section('Awards', `<ul class="rs-bullets">${awards.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`) : ''}
-    ${langs.length ? section('Languages', `<p>${langs.map(esc).join(', ')}</p>`) : ''}
-    ${r.references && r.references.trim() ? section('References', `<p class="rs-text">${esc(r.references.trim())}</p>`) : ''}
-  </article>`;
+  const bullets = (list) => `<ul class="rs-bullets">${list.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`;
+  const twoCol = tpl === 'twocolumn';
+  const main = [
+    r.summary ? section('Professional Summary', `<p class="rs-text">${esc(r.summary)}</p>`) : '',
+    section('Work Experience', exp),
+    section('Projects', proj),
+    section('Volunteer Experience', vol),
+  ];
+  const side = [
+    section('Education', edu),
+    skills.length ? section('Skills', twoCol ? bullets(skills) : `<p>${skills.map(esc).join(', ')}</p>`) : '',
+    certs.length ? section('Certifications', bullets(certs)) : '',
+    awards.length ? section('Awards', bullets(awards)) : '',
+    langs.length ? section('Languages', twoCol ? bullets(langs) : `<p>${langs.map(esc).join(', ')}</p>`) : '',
+    r.references && r.references.trim() ? section('References', `<p class="rs-text">${esc(r.references.trim())}</p>`) : '',
+  ];
+  const head = `<header class="rs-head"><h1>${esc(r.fullName || 'Your name')}</h1>${r.role ? `<p class="rs-role">${esc(r.role)}</p>` : ''}${contact ? `<p class="rs-contact">${contact}</p>` : ''}</header>`;
+  // Two Column keeps the main column first in the page (reading order) and places the sidebar on the left with CSS.
+  const body = twoCol
+    ? `<div class="rs-cols"><div class="rs-main">${main.join('')}</div><aside class="rs-side">${side.join('')}</aside></div>`
+    : [...main, ...side].join('');
+  return `<article class="resume-sheet tpl-${tpl}" style="--ra:${esc(accentOf(r.accent))}">${head}${body}</article>`;
 }
 
 /** Plain-text version for pasting into online application forms. */
@@ -379,10 +406,29 @@ function card(r) {
 
 function templateCard(t) {
   return `<article class="card rt-card" data-template-card="${t.value}">
-    <div class="rt-thumb" aria-hidden="true" inert><div class="rt-thumb-inner">${resumeMarkup(SAMPLE, t.value)}</div></div>
-    <div class="rt-body"><h3>${esc(t.label)}</h3><p class="small muted">${esc(t.desc)}</p></div>
-    <button class="btn btn-sm btn-primary" data-action="newResume" data-template="${t.value}" aria-label="Use the ${esc(t.label)} template">${icon('plus', 15)} Use template</button>
+    <div class="rt-thumb-btn" data-action="previewTemplate" data-template="${t.value}" title="Preview full size">
+      <div class="rt-thumb" aria-hidden="true" inert><div class="rt-thumb-inner">${resumeMarkup(SAMPLE, t.value)}</div></div>
+      <span class="rt-zoom" aria-hidden="true">${icon('search', 15)} Preview</span></div>
+    <div class="rt-body"><h3>${esc(t.label)}${t.columns ? ' <span class="chip">2 columns</span>' : ' <span class="chip chip-ok">ATS-friendly</span>'}</h3><p class="small muted">${esc(t.desc)}</p></div>
+    <div class="rt-actions"><button class="btn btn-sm" data-action="previewTemplate" data-template="${t.value}" aria-label="Preview the ${esc(t.label)} template">${icon('search', 15)} Preview</button>
+      <button class="btn btn-sm btn-primary" data-action="newResume" data-template="${t.value}" aria-label="Use the ${esc(t.label)} template">${icon('plus', 15)} Use template</button></div>
   </article>`;
+}
+
+/** Full-size preview of a template with sample content, with Previous / Next to compare templates. */
+function previewTemplate(id) {
+  const i = Math.max(0, TEMPLATES.findIndex((t) => t.value === id));
+  const t = TEMPLATES[i];
+  const prev = TEMPLATES[(i - 1 + TEMPLATES.length) % TEMPLATES.length];
+  const next = TEMPLATES[(i + 1) % TEMPLATES.length];
+  openModal({
+    title: `${t.label} template`, size: 'lg',
+    body: `<div class="rt-preview-info"><p>${esc(t.desc)}</p><p class="small muted">Template ${i + 1} of ${TEMPLATES.length}. Sample content: your own details replace it, and you can change template at any time.</p></div>
+      <div class="resume-preview" data-template-preview="${t.value}">${resumeMarkup(SAMPLE, t.value)}</div>`,
+    footer: `<button class="btn" data-action="previewTemplate" data-template="${prev.value}" aria-label="Previous template: ${esc(prev.label)}">${icon('left', 16)} ${esc(prev.label)}</button>
+      <button class="btn" data-action="previewTemplate" data-template="${next.value}" aria-label="Next template: ${esc(next.label)}">${esc(next.label)} ${icon('right', 16)}</button>
+      <span class="spacer"></span><button class="btn btn-primary" data-action="newResume" data-template="${t.value}">${icon('plus', 16)} Use ${esc(t.label)}</button>`,
+  });
 }
 
 export function render() {
@@ -393,7 +439,7 @@ export function render() {
       actions: `<button class="btn btn-primary" data-action="newResume">${icon('plus', 18)} Create resume</button>`,
     })}
     <section class="rt-gallery" aria-labelledby="rtGalleryTitle">
-      <div class="rt-gallery-head"><h2 id="rtGalleryTitle">Resume templates</h2><p class="muted small">All six use one column, standard section headings, real text and web-safe fonts, following common ATS (applicant tracking system) guidelines. You can switch template at any time without retyping anything.</p></div>
+      <div class="rt-gallery-head"><h2 id="rtGalleryTitle">Resume templates</h2><p class="muted small">Click a template to see it full size. The ${ONE_COLUMN} one-column templates use standard section headings, real text and web-safe fonts, following common ATS (applicant tracking system) guidelines. Two Column suits resumes you send to people directly. You can switch template at any time without retyping anything.</p></div>
       <div class="rt-grid">${TEMPLATES.map(templateCard).join('')}</div>
     </section>`;
 }
@@ -501,6 +547,7 @@ function previewResume(r) {
 }
 
 actions.newResume = (el) => openResumeEditor(null, el?.dataset?.template);
+actions.previewTemplate = (el) => previewTemplate(el.dataset.template);
 actions.editResume = (el) => {
   const r = getResume(el.dataset.id);
   if (!r) return;

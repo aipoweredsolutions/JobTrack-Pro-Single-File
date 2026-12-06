@@ -16,7 +16,7 @@ async (page) => {
     await page.goto(__APP__ + '#/resumes');
     await page.waitForTimeout(200);
     ok((await page.textContent('#view')).includes('Create your first resume'), 'resume: empty state');
-    ok(await page.locator('.rt-card').count() === 6, 'templates: gallery shows six templates');
+    ok(await page.locator('.rt-card').count() === 7, 'templates: gallery shows seven templates (six one-column plus Two Column)');
     const ats = await page.evaluate(() => {
       const ids = ['modern', 'classic', 'professional', 'executive', 'minimal', 'compact'];
       const bad = [];
@@ -37,11 +37,52 @@ async (page) => {
       if (fonts.size < 3) bad.push('fonts not varied');
       return bad;
     });
-    ok(ats.length === 0, 'templates: all six are single-column text with standard headings ' + ats.join('; '));
+    ok(ats.length === 0, 'templates: all six one-column templates are single-column text with standard headings ' + ats.join('; '));
+    const two = await page.evaluate(() => {
+      const sheet = document.querySelector('.rt-card[data-template-card=twocolumn] .resume-sheet.tpl-twocolumn');
+      if (!sheet) return { missing: true };
+      const main = sheet.querySelector('.rs-main'); const side = sheet.querySelector('.rs-side');
+      const mr = main.getBoundingClientRect(); const sr = side.getBoundingClientRect();
+      const text = sheet.textContent;
+      return {
+        mainFirst: !!(main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING),
+        sideLeft: sr.right <= mr.left + 1 && Math.abs(sr.top - mr.top) < 2,
+        noTables: !sheet.querySelector('table, img, svg, canvas'),
+        order: ['Professional Summary', 'Work Experience', 'Education', 'Skills'].map((h) => text.indexOf(h)),
+        mainHeads: [...main.querySelectorAll('h2')].map((h) => h.textContent),
+        sideHeads: [...side.querySelectorAll('h2')].map((h) => h.textContent),
+      };
+    });
+    ok(!two.missing && two.sideLeft && two.noTables && two.mainHeads.includes('Work Experience') && two.sideHeads.includes('Education') && two.sideHeads.includes('Skills'), 'two column: sidebar on the left with education and skills; experience in the main column');
+    ok(two.mainFirst && two.order.every((v, i, a) => v >= 0 && (i === 0 || v > a[i - 1])), 'two column: main content comes first in the page, so text is read summary, experience, education, skills');
+    // Full-size template preview from the gallery
+    await page.click('.rt-card[data-template-card=classic] .rt-thumb-btn');
+    await page.waitForSelector('#modal [data-template-preview=classic] .resume-sheet.tpl-classic');
+    const pw = await page.evaluate(() => { const s = document.querySelector('#modal .resume-sheet'); return { w: s.getBoundingClientRect().width, title: document.querySelector('#modal-title').textContent }; });
+    ok(pw.w > 600 && pw.title === 'Classic template', 'template preview: clicking a thumbnail opens a full-size preview (' + Math.round(pw.w) + 'px wide)');
+    await page.click('#modal .modal-foot [data-action=previewTemplate] >> nth=1');
+    await page.waitForSelector('#modal [data-template-preview=professional]');
+    ok((await page.textContent('#modal-title')) === 'Professional template', 'template preview: Next shows the next template');
+    await page.click('#modal .modal-foot [data-action=previewTemplate] >> nth=0');
+    await page.click('#modal .modal-foot [data-action=previewTemplate] >> nth=0');
+    await page.waitForSelector('#modal [data-template-preview=modern]');
+    await page.click('#modal .modal-foot [data-action=previewTemplate] >> nth=0');
+    await page.waitForSelector('#modal [data-template-preview=twocolumn]');
+    ok((await page.textContent('#modal-title')) === 'Two Column template', 'template preview: Previous wraps around from the first to the last template');
+    await page.click('#modal .modal-foot [data-action=newResume]');
+    await page.waitForSelector('#f_fullName');
+    ok(await page.isChecked('input[name=template][value=twocolumn]'), 'template preview: "Use Two Column" opens the editor with it selected');
+    await page.click('#modal [data-close]');
+    await closed();
+    await page.click('.rt-card[data-template-card=minimal] .rt-actions [data-action=previewTemplate]');
+    await page.waitForSelector('#modal [data-template-preview=minimal]');
+    ok(true, 'template preview: each card also has a Preview button');
+    await page.keyboard.press('Escape');
+    await closed();
     await page.click('.rt-card[data-template-card=executive] [data-action=newResume]');
     await page.waitForSelector('#f_fullName');
     ok(await page.isChecked('input[name=template][value=executive]'), 'templates: "Use template" preselects it in the editor');
-    ok(await page.locator('input[name=template]').count() === 6, 'templates: editor offers six templates');
+    ok(await page.locator('input[name=template]').count() === 7, 'templates: editor offers seven templates');
     await page.click('#modal [data-close]');
     await closed();
     await page.click('[data-action=newResume]');

@@ -331,8 +331,14 @@ dialog.modal::backdrop { background: rgba(15,18,50,.55); backdrop-filter: blur(3
 .rt-card { display: flex; flex-direction: column; gap: 10px; }
 .rt-card h3 { margin: 0 0 2px; }
 .rt-card p { margin: 0; }
-.rt-card .btn { align-self: flex-start; margin-top: auto; }
-.rt-thumb { position: relative; height: 300px; overflow: hidden; border-radius: 10px; background: var(--sheet-backdrop); border: 1px solid var(--border); pointer-events: none; user-select: none; }
+.rt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.rt-card h3 .chip { margin-left: 6px; vertical-align: 2px; font-size: .7rem; }
+.rt-thumb-btn { position: relative; border-radius: 10px; cursor: zoom-in; }
+.rt-zoom { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; background: var(--surface); color: var(--text); font-size: .78rem; font-weight: 600; box-shadow: var(--shadow); opacity: 0; transition: opacity .15s; }
+.rt-thumb-btn:hover .rt-zoom { opacity: 1; }
+.rt-preview-info p { margin: 0 0 6px; }
+.rt-preview-info { margin-bottom: 12px; }
+.rt-thumb { position: relative; height: 362px; overflow: hidden; border-radius: 10px; background: var(--sheet-backdrop); border: 1px solid var(--border); pointer-events: none; user-select: none; }
 .rt-thumb-inner { position: absolute; top: 12px; left: 50%; width: 210mm; transform: translateX(-50%) scale(.3); transform-origin: top center; }
 .rt-thumb .resume-sheet { box-shadow: 0 6px 20px rgba(20,25,60,.25); }
 .rt-options { border: 0; padding: 0; margin: 0; min-width: 0; }

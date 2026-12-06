@@ -10,6 +10,8 @@ const FONTS = {
   executive: ['Garamond', 23, true, 'rule'],
   minimal: ['Arial', 20, false, 'plain'],
   compact: ['Arial', 18, false, 'rule'],
+  // Word files from Two Column are one column on purpose: easier to edit and safer for ATS software.
+  twocolumn: ['Arial', 21, false, 'rule'],
 };
 
 // Remove characters that are not allowed in XML, then escape markup characters.
