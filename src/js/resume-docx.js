@@ -19,6 +19,10 @@ const FONTS = {
   scholar: ['Garamond', 24, true, 'rule-centre'],
   formal: ['Baskerville Old Face', 21, true, 'rule-centre'],
   refined: ['Arial', 21, false, 'rule'],
+  collegiate: ['Times New Roman', 22, true, 'rule'],
+  engineer: ['Cambria', 21, true, 'rule'],
+  hybrid: ['Arial', 21, false, 'plain'],
+  credentials: ['Calibri', 22, false, 'rule'],
   // Word files from Two Column are one column on purpose: easier to edit and safer for ATS software.
   twocolumn: ['Arial', 21, false, 'rule'],
 };
@@ -64,7 +68,7 @@ function documentXml(model) {
 
 function stylesXml(template, accentHex) {
   const [font, size, centred, look] = FONTS[template] || FONTS.modern;
-  const mono = ['minimal', 'plain', 'scholar'].includes(template);
+  const mono = ['minimal', 'plain', 'scholar', 'collegiate', 'engineer'].includes(template);
   const accent = mono ? '111111' : accentHex;
   const centre = centred ? '<w:jc w:val="center"/>' : '';
   const h1Border = look === 'rule' || look === 'rule-centre' ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="${look === 'rule' ? 'C9CCD6' : accent}"/></w:pBdr>` : '';
@@ -75,7 +79,7 @@ function stylesXml(template, accentHex) {
   const titleCaps = capsName ? '<w:caps/>' : '';
   const titleSpacing = capsName ? '<w:spacing w:val="40"/>' : '';
   // The newer templates print the name in black and keep the accent for rules and headings.
-  const blackName = ['minimal', 'classic', 'heritage', 'boardroom', 'timeline', 'technical', 'clean', 'plain', 'scholar', 'formal', 'refined'];
+  const blackName = ['minimal', 'classic', 'heritage', 'boardroom', 'timeline', 'technical', 'clean', 'plain', 'scholar', 'formal', 'refined', 'collegiate', 'engineer', 'hybrid', 'credentials'];
   const titleColour = blackName.includes(template) ? '111111' : accent;
   const compact = template === 'compact';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
