@@ -326,8 +326,17 @@ dialog.modal::backdrop { background: rgba(15,18,50,.55); backdrop-filter: blur(3
 .resume-work { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .resume-live { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; }
 .resume-live-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.resume-live-frame { position: relative; height: 430px; overflow: hidden; border-radius: 10px; border: 1px solid var(--border); background: var(--sheet-backdrop); }
+.resume-live-frame { position: relative; height: 430px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 10px; border: 1px solid var(--border); background: var(--sheet-backdrop); }
+.resume-live-frame:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 #resumeLive { position: absolute; top: 10px; left: 50%; width: 210mm; transform: translateX(-50%) scale(.36); transform-origin: top center; }
+/* The part of the resume being edited, outlined in the live preview (drawn outside, so layout does not move). */
+#resumeLive .rs-focus { outline: 7px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 10px; border-radius: 2px; }
+.resume-page-notes { color: var(--text); }
+.resume-page-notes li::marker { color: var(--amber, #b45309); }
+.rep-head .rep-page { margin: 0 auto 0 8px; font-size: .72rem; }
+.rt-note { margin: -4px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); color: var(--text); }
+.accent-field.is-unused input[type=color] { opacity: .45; }
+legend .chip { margin-left: 6px; font-size: .7rem; font-weight: 600; vertical-align: 1px; }
 .resume-checks { margin: 0; padding-left: 18px; color: var(--muted); font-size: .8rem; }
 .resume-checks li { margin: 2px 0; }
 #resumeMatch .chip { margin: 2px 4px 2px 0; }

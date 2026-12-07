@@ -368,6 +368,51 @@ async (page) => {
     await page.waitForTimeout(100);
     const live = await page.evaluate(() => ({ pages: document.querySelectorAll('#resumeLive .rs-page').length, fit: document.querySelector('#resumeFit').textContent }));
     ok(live.pages === paged.count && live.fit === `About ${paged.count} pages`, 'pages: the editor preview shows the same pages and counts them (' + live.fit + ')');
+    // Editor help: where each entry lands, and a note for an entry split across pages.
+    const help = await page.evaluate(() => ({
+      tags: [...document.querySelectorAll('.rep-row[data-rep=experience]')].map((r) => { const t = r.querySelector('[data-rep-page]'); return t.hidden ? '' : t.textContent; }),
+      notes: [...document.querySelectorAll('#resumePageNotes li')].map((li) => li.textContent),
+      shown: !document.querySelector('#resumePageNotes').hidden,
+    }));
+    ok(help.tags.join('|') === 'Page 1|Pages 1–2|Page 2', 'editor: each entry shows the page it is on (' + help.tags.join(', ') + ')');
+    ok(help.shown && help.notes.length === 1 && help.notes[0].startsWith('"Deputy Head of Mathematics" continues on page 2.'), 'editor: a split entry is explained under the preview (' + help.notes.join(' / ') + ')');
+    // The live preview follows the field being edited.
+    const frameTop = () => page.evaluate(() => document.querySelector('.resume-live-frame').scrollTop);
+    const top0 = await frameTop();
+    await page.locator('.rep-row[data-rep=experience]').nth(2).locator('[data-f=title]').focus();
+    await page.waitForTimeout(700);
+    const follow = await page.evaluate(() => {
+      const frame = document.querySelector('.resume-live-frame').getBoundingClientRect();
+      const mark = document.querySelector('#resumeLive .rs-focus');
+      const r = mark?.getBoundingClientRect();
+      return { title: mark?.querySelector('h3')?.textContent, inView: !!r && r.top >= frame.top && r.top < frame.bottom, page: mark?.closest('.rs-page') === document.querySelectorAll('#resumeLive .rs-page')[1] };
+    });
+    ok(top0 === 0 && (await frameTop()) > 0 && follow.inView && follow.page && follow.title === 'Mathematics Teacher', 'editor: focusing an entry on page 2 scrolls the live preview to it and outlines it');
+    await page.locator('.rep-row[data-rep=experience]').nth(2).locator('[data-f=details]').fill('One short line.');
+    await page.waitForTimeout(150);
+    ok((await page.evaluate(() => document.querySelector('#resumeLive .rs-focus h3')?.textContent)) === 'Mathematics Teacher', 'editor: the outline stays on the entry while you type');
+    await page.focus('#f_summary');
+    await page.waitForTimeout(700);
+    ok(await page.evaluate(() => document.querySelector('#resumeLive .rs-focus')?.dataset.sec === 'summary' && document.querySelector('.resume-live-frame').scrollTop < 60), 'editor: focusing the summary scrolls back up to it');
+    // Template help: what the chosen template does with the form.
+    const tplHelp = async (id) => {
+      await page.check(`input[name=template][value=${id}]`);
+      await page.waitForTimeout(80);
+      return page.evaluate(() => ({
+        note: document.querySelector('#resumeTplNote').hidden ? '' : document.querySelector('#resumeTplNote').textContent,
+        accentUnused: document.querySelector('.accent-field').classList.contains('is-unused'),
+        accentHelp: document.querySelector('.accent-field .help').textContent,
+        side: [...document.querySelectorAll('[data-side-tag]')].filter((t) => !t.hidden).length,
+      }));
+    };
+    const tPlain = await tplHelp('plain');
+    ok(tPlain.accentUnused && tPlain.accentHelp.startsWith('Plain prints in black') && !tPlain.note && tPlain.side === 0, 'editor: Plain says the accent colour is not used');
+    const tScholar = await tplHelp('scholar');
+    ok(tScholar.note.includes('Education before Work Experience') && tScholar.accentUnused, 'editor: Scholar explains its CV order (' + tScholar.note + ')');
+    const tTwo = await tplHelp('twocolumn');
+    ok(tTwo.note.includes('left sidebar') && tTwo.side === 2 && !tTwo.accentUnused, 'editor: Two Column marks the sections that go in the sidebar');
+    const tModern = await tplHelp('modern');
+    ok(!tModern.note && !tModern.accentUnused && tModern.side === 0 && tModern.accentHelp.startsWith('Used for headings'), 'editor: a standard template shows no extra notes');
     await page.click('#modal [data-close]');
     await closed();
     ok(errs.length === 0, 'no page errors: ' + errs.join(' / '));

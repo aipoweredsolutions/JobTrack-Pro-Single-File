@@ -298,7 +298,7 @@ function emptyResume(template = 'modern') {
 const REP_KINDS = { experience: 'Experience', projects: 'Project', volunteering: 'Volunteer role', education: 'Education' };
 function repHead(label) {
   const l = label.toLowerCase();
-  return `<div class="rep-head"><b>${label}</b><span class="rep-tools">
+  return `<div class="rep-head"><b>${label}</b><span class="chip rep-page" data-rep-page hidden></span><span class="rep-tools">
       <button type="button" class="icon-btn" data-move-rep="-1" aria-label="Move ${l} entry up" title="Move up">${icon('up', 16)}</button>
       <button type="button" class="icon-btn" data-move-rep="1" aria-label="Move ${l} entry down" title="Move down">${icon('down', 16)}</button>
       <button type="button" class="icon-btn danger" data-remove-rep aria-label="Remove ${l} entry" title="Remove">${icon('trash', 16)}</button></span></div>`;
@@ -382,8 +382,8 @@ function dateRange(r) {
   return [r.start, end].filter(Boolean).join(' – ');
 }
 // The heading text sits in a span so a template can draw a rule behind it (Formal).
-function section(title, body) {
-  return body ? `<section class="rs-section"><h2><span>${title}</span></h2>${body}</section>` : '';
+function section(title, body, key = '') {
+  return body ? `<section class="rs-section"${key ? ` data-sec="${key}"` : ''}><h2><span>${title}</span></h2>${body}</section>` : '';
 }
 function entry(heading, org, x, bulletDetails, layout = {}) {
   const dates = esc(dateRange(x));
@@ -393,7 +393,7 @@ function entry(heading, org, x, bulletDetails, layout = {}) {
   const details = !items.length ? '' : bulletDetails || items.length > 1
     ? `<ul class="rs-bullets">${items.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
     : `<p class="rs-text">${esc(items[0])}</p>`;
-  return `<div class="rs-entry">${when}${heading ? `<h3>${esc(heading)}</h3>` : ''}${meta ? `<p class="rs-meta">${meta}</p>` : ''}${details}</div>`;
+  return `<div class="rs-entry"${x.id ? ` data-entry="${esc(x.id)}"` : ''}>${when}${heading ? `<h3>${esc(heading)}</h3>` : ''}${meta ? `<p class="rs-meta">${meta}</p>` : ''}${details}</div>`;
 }
 
 /** Plain description of a resume, in print order, shared by the plain-text and Word exports. */
@@ -444,19 +444,19 @@ export function resumeMarkup(r, tplOverride) {
   const bullets = (list) => `<ul class="rs-bullets">${list.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`;
   const twoCol = tpl === 'twocolumn';
   const main = [
-    r.summary ? section('Professional Summary', `<p class="rs-text">${esc(r.summary)}</p>`) : '',
-    section('Work Experience', exp),
-    section('Projects', proj),
-    section('Volunteer Experience', vol),
-    (String(r.customTitle || '').trim() && String(r.customBody || '').trim()) ? section(String(r.customTitle).trim().slice(0, 40), `<p class="rs-text">${esc(String(r.customBody).trim())}</p>`) : '',
+    r.summary ? section('Professional Summary', `<p class="rs-text">${esc(r.summary)}</p>`, 'summary') : '',
+    section('Work Experience', exp, 'experience'),
+    section('Projects', proj, 'projects'),
+    section('Volunteer Experience', vol, 'volunteering'),
+    (String(r.customTitle || '').trim() && String(r.customBody || '').trim()) ? section(esc(String(r.customTitle).trim().slice(0, 40)), `<p class="rs-text">${esc(String(r.customBody).trim())}</p>`, 'custom') : '',
   ];
   const side = [
-    section('Education', edu),
-    skills.length ? section('Skills', twoCol ? bullets(skills) : `<p>${skills.map(esc).join(', ')}</p>`) : '',
-    certs.length ? section('Certifications', bullets(certs)) : '',
-    awards.length ? section('Awards', bullets(awards)) : '',
-    langs.length ? section('Languages', twoCol ? bullets(langs) : `<p>${langs.map(esc).join(', ')}</p>`) : '',
-    r.references && r.references.trim() ? section('References', `<p class="rs-text">${esc(r.references.trim())}</p>`) : '',
+    section('Education', edu, 'education'),
+    skills.length ? section('Skills', twoCol ? bullets(skills) : `<p>${skills.map(esc).join(', ')}</p>`, 'skills') : '',
+    certs.length ? section('Certifications', bullets(certs), 'certifications') : '',
+    awards.length ? section('Awards', bullets(awards), 'awards') : '',
+    langs.length ? section('Languages', twoCol ? bullets(langs) : `<p>${langs.map(esc).join(', ')}</p>`, 'languages') : '',
+    r.references && r.references.trim() ? section('References', `<p class="rs-text">${esc(r.references.trim())}</p>`, 'references') : '',
   ];
   const kicker = layout.kicker ? `<p class="rs-kicker">${esc(layout.kicker)}</p>` : '';
   const head = `<header class="rs-head">${kicker}<h1>${esc(r.fullName || 'Your name')}</h1>${r.role ? `<p class="rs-role">${esc(r.role)}</p>` : ''}${contact ? `<p class="rs-contact">${contact}</p>` : ''}</header>`;
@@ -636,12 +636,121 @@ function draftResume(form, base) {
   };
 }
 
+// ---- Editor help: what each template does with the form, and where each part lands on the pages ----
+
+// Templates whose design is black and white, so the accent colour is not used.
+const NO_ACCENT = new Set(['minimal', 'plain', 'scholar']);
+// What a template does differently with the content, so the form does not look broken.
+const TEMPLATE_NOTES = {
+  twocolumn: 'Education, Skills, Certifications, Awards, Languages and References go in the left sidebar. Everything else is in the main column.',
+  scholar: 'Prints as a CV: "Curriculum Vitae" above your name, and Education before Work Experience.',
+  timeline: 'Dates print above each title, so give every entry a start date.',
+};
+// Form fields that belong to one resume section, so the preview can show the part being edited.
+const FIELD_SECTION = { summary: 'summary', skills: 'skills', certifications: 'certifications', languages: 'languages', awards: 'awards', references: 'references', customTitle: 'custom', customBody: 'custom' };
+const HEAD_FIELDS = new Set(['fullName', 'role', 'email', 'phone', 'location', 'website', 'linkedin']);
+// Fieldsets that move to the sidebar in Two Column.
+const SIDEBAR_LEGENDS = new Set(['education', 'additional']);
+
+function templateHelp(form, tpl) {
+  const note = form.querySelector('#resumeTplNote');
+  if (note) {
+    const text = TEMPLATE_NOTES[tpl] || '';
+    if (note.textContent !== text) note.textContent = text;
+    note.hidden = !text;
+  }
+  const accent = form.querySelector('.accent-field');
+  if (accent) {
+    const unused = NO_ACCENT.has(tpl);
+    accent.classList.toggle('is-unused', unused);
+    accent.querySelector('.help').textContent = unused
+      ? `${templateName(tpl)} prints in black, so the accent is not used. Your colour is kept for other templates.`
+      : 'Used for headings and rules. Dark colours print and scan best.';
+  }
+  form.querySelectorAll('[data-legend]').forEach((legend) => {
+    const tag = legend.querySelector('[data-side-tag]');
+    if (tag) tag.hidden = !(tpl === 'twocolumn' && SIDEBAR_LEGENDS.has(legend.dataset.legend));
+  });
+}
+
+const pageLabel = (set) => {
+  const list = [...set].sort((a, b) => a - b);
+  return list.length > 1 ? `Pages ${list[0]}–${list.at(-1)}` : `Page ${list[0]}`;
+};
+
+/** Tag each entry in the form with its page(s), and explain any entry split across two pages. */
+function pageHelp(form, host, pages) {
+  const sheets = [...host.querySelectorAll('.rs-page')];
+  const where = new Map();
+  const carried = new Map();
+  sheets.forEach((sheet, i) => sheet.querySelectorAll('[data-entry]').forEach((el) => {
+    const id = el.dataset.entry;
+    if (!where.has(id)) where.set(id, new Set());
+    where.get(id).add(i + 1);
+    if (el.classList.contains('rs-entry-cont')) carried.set(id, (carried.get(id) || 0) + el.querySelectorAll('li').length);
+  }));
+  const notes = [];
+  form.querySelectorAll('.rep-row[data-id]').forEach((row) => {
+    const tag = row.querySelector('[data-rep-page]');
+    const set = where.get(row.dataset.id);
+    if (tag) {
+      tag.hidden = !set || pages < 2;
+      if (set) tag.textContent = pageLabel(set);
+    }
+    if (!set || set.size < 2) return;
+    const title = row.querySelector('[data-f=title], [data-f=qualification]')?.value.trim() || REP_KINDS[row.dataset.rep] || 'An entry';
+    const last = Math.max(...set);
+    const moved = carried.get(row.dataset.id) || 0;
+    notes.push(`"${title}" continues on page ${last}. ${moved === 1 ? 'One bullet carries over: remove or shorten one to keep it together.' : moved === 2 ? 'Two bullets carry over: remove or shorten two to keep it together.' : `${moved} bullets carry over.`}`);
+  });
+  const box = form.querySelector('#resumePageNotes');
+  if (!box) return;
+  const html = notes.map((n) => `<li>${esc(n)}</li>`).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+  box.hidden = !notes.length;
+}
+
+/** The part of the preview that matches the field being edited. */
+function liveTarget(host, el) {
+  if (!el || !host) return null;
+  const row = el.closest?.('.rep-row[data-id]');
+  if (row) return host.querySelector(`[data-entry="${CSS.escape(row.dataset.id)}"]`);
+  const name = el.name || '';
+  if (HEAD_FIELDS.has(name)) return host.querySelector('.rs-head');
+  const key = FIELD_SECTION[name];
+  return key ? host.querySelector(`[data-sec="${key}"]`) : null;
+}
+
+/** Scroll the live preview so the part being edited is in view, and mark it. */
+function followFocus(form, smooth) {
+  const host = form.querySelector('#resumeLive');
+  const frame = form.querySelector('.resume-live-frame');
+  if (!host || !frame) return;
+  host.querySelectorAll('.rs-focus').forEach((el) => el.classList.remove('rs-focus'));
+  const target = liveTarget(host, form.__liveField);
+  if (!target) return;
+  target.classList.add('rs-focus');
+  const box = frame.getBoundingClientRect();
+  const r = target.getBoundingClientRect();
+  if (r.top >= box.top + 8 && r.bottom <= box.bottom - 8) return;
+  const top = frame.scrollTop + (r.top - box.top) - 24;
+  const quiet = !smooth || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  frame.scrollTo({ top: Math.max(0, top), behavior: quiet ? 'auto' : 'smooth' });
+}
+
 function refreshEditorPreview(form, base) {
   const rec = draftResume(form, base);
   const host = form.querySelector('#resumeLive');
   if (!host) return rec;
   // The live frame is a scaled-down A4 width, so pages are laid out at full size and not zoomed.
-  const pages = renderPages(host, resumeMarkup(rec), { fit: false, minWidth: 0 }) || estimatePages(host.querySelector('.resume-sheet'));
+  const paged = renderPages(host, resumeMarkup(rec), { fit: false, minWidth: 0 });
+  const pages = paged || estimatePages(host.querySelector('.resume-sheet'));
+  // The preview is scaled with a transform, so a spacer gives the frame its real scroll height.
+  const sizer = form.querySelector('.resume-live-size');
+  if (sizer) sizer.style.height = `${Math.ceil(host.getBoundingClientRect().height) + 20}px`;
+  templateHelp(form, tplId(rec.template));
+  pageHelp(form, host, paged || 1);
+  followFocus(form, false);
   const fit = form.querySelector('#resumeFit');
   if (fit) {
     const two = tplId(rec.template) === 'twocolumn';
@@ -690,14 +799,15 @@ export function openResumeEditor(existing = null, template = 'modern') {
         ${field({ label: 'Website', name: 'website', value: base.website, placeholder: 'https://…' })}
         ${field({ label: 'LinkedIn / portfolio', name: 'linkedin', value: base.linkedin, placeholder: 'https://…' })}
         ${templatePicker(base.template)}
-        <div class="field"><label for="f_accent">Resume accent</label><input id="f_accent" name="accent" type="color" value="${esc(accentOf(base.accent))}"><small class="help">Used for headings and rules. Dark colours print and scan best.</small><small class="err" id="e_accent"></small></div>
+        <p id="resumeTplNote" class="span2 small rt-note" aria-live="polite" hidden></p>
+        <div class="field accent-field"><label for="f_accent">Resume accent</label><input id="f_accent" name="accent" type="color" value="${esc(accentOf(base.accent))}"><small class="help">Used for headings and rules. Dark colours print and scan best.</small><small class="err" id="e_accent"></small></div>
         ${field({ label: 'Professional summary', name: 'summary', type: 'textarea', rows: 4, value: base.summary, cls: 'span2', placeholder: 'Two or three sentences about your experience, strengths and the role you want.' })}
       </div>
       <fieldset class="form-section"><legend>Work experience</legend><div class="rep-list" data-rep-list="experience">${arr(base.experience).map(expRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="experience">${icon('plus', 15)} Add experience</button></fieldset>
       <fieldset class="form-section"><legend>Projects (optional)</legend><div class="rep-list" data-rep-list="projects">${arr(base.projects).map(projRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="projects">${icon('plus', 15)} Add project</button></fieldset>
       <fieldset class="form-section"><legend>Volunteer experience (optional)</legend><div class="rep-list" data-rep-list="volunteering">${arr(base.volunteering).map(volRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="volunteering">${icon('plus', 15)} Add volunteer role</button></fieldset>
-      <fieldset class="form-section"><legend>Education</legend><div class="rep-list" data-rep-list="education">${arr(base.education).map(eduRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="education">${icon('plus', 15)} Add education</button></fieldset>
-      <fieldset class="form-section"><legend>Additional information</legend>
+      <fieldset class="form-section"><legend data-legend="education">Education <span class="chip" data-side-tag hidden>Sidebar</span></legend><div class="rep-list" data-rep-list="education">${arr(base.education).map(eduRow).join('')}</div><button type="button" class="btn btn-sm" data-add-rep="education">${icon('plus', 15)} Add education</button></fieldset>
+      <fieldset class="form-section"><legend data-legend="additional">Additional information <span class="chip" data-side-tag hidden>Sidebar</span></legend>
         ${field({ label: 'Skills', name: 'skills', type: 'textarea', rows: 2, value: base.skills, placeholder: 'Differentiated instruction, Classroom management, Formative assessment', help: 'Separate skills with commas or new lines. Use the same wording as the job advert where it is true for you.' })}
         ${field({ label: 'Certifications', name: 'certifications', type: 'textarea', rows: 2, value: base.certifications, placeholder: 'QTS, 2023\nSafeguarding Level 2, 2025', help: 'One per line.' })}
         ${field({ label: 'Languages', name: 'languages', type: 'textarea', rows: 2, value: base.languages, placeholder: 'English, Spanish' })}
@@ -708,13 +818,20 @@ export function openResumeEditor(existing = null, template = 'modern') {
       </fieldset>
       ${apps.length ? `<fieldset class="form-section"><legend>Link to applications</legend><div class="check-list">${apps.map((a) => `<label class="check"><input type="checkbox" name="appIds[]" value="${a.id}" ${(base.appIds || []).includes(a.id) ? 'checked' : ''}> ${esc(a.title)} — ${esc(a.company)}</label>`).join('')}</div></fieldset>` : ''}</div>
       <aside class="resume-live" aria-label="Live resume preview"><div class="resume-live-top"><b>Live preview</b><span id="resumeFit" class="chip">About 1 page</span></div>
-        <div class="resume-live-frame"><div id="resumeLive"></div></div>
+        <div class="resume-live-frame" tabindex="0" aria-label="Resume pages, scrollable"><div class="resume-live-size"></div><div id="resumeLive"></div></div>
+        <ul id="resumePageNotes" class="resume-checks resume-page-notes" aria-live="polite" hidden></ul>
         <ul id="resumeChecks" class="resume-checks"></ul>
         <div id="resumeMatch"></div></aside></div>`,
     onMount: (dlg, form) => {
       const refresh = () => refreshEditorPreview(form, resume);
       form.addEventListener('input', refresh);
       form.addEventListener('change', refresh);
+      // The live preview follows the field being edited.
+      form.addEventListener('focusin', (e) => {
+        if (e.target.closest('.resume-live')) return;
+        form.__liveField = e.target;
+        followFocus(form, true);
+      });
       form.addEventListener('click', (e) => {
         const add = e.target.closest('[data-add-rep]');
         if (add) {
