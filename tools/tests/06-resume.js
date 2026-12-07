@@ -16,9 +16,9 @@ async (page) => {
     await page.goto(__APP__ + '#/resumes');
     await page.waitForTimeout(200);
     ok((await page.textContent('#view')).includes('Create your first resume'), 'resume: empty state');
-    ok(await page.locator('.rt-card').count() === 16, 'templates: gallery shows sixteen templates (fifteen one-column plus Two Column)');
+    ok(await page.locator('.rt-card').count() === 20, 'templates: gallery shows twenty templates (nineteen one-column plus Two Column)');
     const ats = await page.evaluate(() => {
-      const ids = ['modern', 'classic', 'professional', 'executive', 'minimal', 'compact', 'heritage', 'boardroom', 'timeline', 'technical', 'clean', 'plain', 'scholar', 'formal', 'refined'];
+      const ids = ['modern', 'classic', 'professional', 'executive', 'minimal', 'compact', 'heritage', 'boardroom', 'timeline', 'technical', 'clean', 'plain', 'scholar', 'formal', 'refined', 'collegiate', 'engineer', 'hybrid', 'credentials'];
       const bad = [];
       for (const id of ids) {
         const sheet = document.querySelector(`.rt-card[data-template-card=${id}] .resume-sheet.tpl-${id}`);
@@ -37,7 +37,7 @@ async (page) => {
       if (fonts.size < 6) bad.push('fonts not varied (' + fonts.size + ')');
       return bad;
     });
-    ok(ats.length === 0, 'templates: all fifteen one-column templates are single-column text with standard headings ' + ats.join('; '));
+    ok(ats.length === 0, 'templates: all nineteen one-column templates are single-column text with standard headings ' + ats.join('; '));
     const looks = await page.evaluate(() => {
       const s = (id) => document.querySelector(`.rt-card[data-template-card=${id}] .resume-sheet.tpl-${id}`);
       const heads = (id) => [...s(id).querySelectorAll('h2')].map((h) => h.textContent.trim());
@@ -50,6 +50,20 @@ async (page) => {
     });
     ok(looks.scholar && looks.others, 'templates: Scholar is a CV with Education before Work Experience; the others keep the standard order');
     ok(looks.timeline, 'templates: Timeline shows each entry\'s dates above its title');
+    const order = await page.evaluate(() => {
+      const heads = (id) => [...document.querySelectorAll(`.rt-card[data-template-card=${id}] .resume-sheet h2`)].map((h) => h.textContent.trim());
+      const firstJob = (id) => document.querySelector(`.rt-card[data-template-card=${id}] .rs-section[data-sec=experience] .rs-entry`);
+      return {
+        collegiate: heads('collegiate').slice(0, 3).join('|'), engineer: heads('engineer').slice(0, 3).join('|'),
+        hybrid: heads('hybrid').slice(0, 3).join('|'), credentials: heads('credentials').slice(0, 3).join('|'),
+        orgFirst: firstJob('collegiate').querySelector('h3').textContent + ' / ' + firstJob('collegiate').querySelector('.rs-meta').textContent,
+        titleFirst: firstJob('modern').querySelector('h3').textContent,
+      };
+    });
+    ok(order.collegiate === 'Professional Summary|Education|Work Experience' && order.engineer === order.collegiate, 'templates: Collegiate and Engineer put Education before Work Experience');
+    ok(order.orgFirst.startsWith('Riverdale High School / Mathematics Teacher') && order.titleFirst === 'Mathematics Teacher', 'templates: Collegiate leads each entry with the employer, other templates with the job title (' + order.orgFirst + ')');
+    ok(order.hybrid === 'Professional Summary|Skills|Work Experience', 'templates: Hybrid puts Skills straight after the summary (' + order.hybrid + ')');
+    ok(order.credentials === 'Professional Summary|Licenses & Certifications|Work Experience', 'templates: Credentials puts Licenses & Certifications straight after the summary (' + order.credentials + ')');
     const two = await page.evaluate(() => {
       const sheet = document.querySelector('.rt-card[data-template-card=twocolumn] .resume-sheet.tpl-twocolumn');
       if (!sheet) return { missing: true };
@@ -94,7 +108,7 @@ async (page) => {
     await page.click('.rt-card[data-template-card=executive] [data-action=newResume]');
     await page.waitForSelector('#f_fullName');
     ok(await page.isChecked('input[name=template][value=executive]'), 'templates: "Use template" preselects it in the editor');
-    ok(await page.locator('input[name=template]').count() === 16, 'templates: editor offers sixteen templates');
+    ok(await page.locator('input[name=template]').count() === 20, 'templates: editor offers twenty templates');
     await page.click('#modal [data-close]');
     await closed();
     await page.click('[data-action=newResume]');
@@ -218,6 +232,39 @@ async (page) => {
       return { name: rec.fullName, job: rec.experience[0]?.title, bullet: rec.experience[0]?.details || '' };
     });
     ok(round.name === 'Taylor Morgan' && round.job === 'Mathematics Teacher' && round.bullet.includes('Mentored two new teachers'), 'upload: a downloaded Word resume can be read back');
+    // Templates that move sections keep the same order in the Word and plain-text downloads.
+    for (const [tpl, label] of [['credentials', 'Credentials'], ['hybrid', 'Hybrid'], ['collegiate', 'Collegiate']]) {
+      await page.selectOption('#previewTpl', tpl);
+      await page.waitForSelector(`#modal .resume-sheet.tpl-${tpl}`);
+      await page.waitForTimeout(250);
+      const screen = await page.$$eval('#modal .resume-preview h2', (h) => h.map((x) => x.textContent.trim()));
+      await page.click('#modal [data-action=downloadResumeWord]');
+      await page.waitForTimeout(150);
+      await page.click('#modal [data-action=downloadResumeText]');
+      await page.waitForTimeout(150);
+      const got = await page.evaluate(async () => {
+        const blobs = window.__blobs.slice(-2);
+        const bytes = new Uint8Array(await blobs[0].arrayBuffer());
+        const view = new DataView(bytes.buffer);
+        let doc = '';
+        for (let i = 0; i + 30 < bytes.length && view.getUint32(i, true) === 0x04034b50;) {
+          const size = view.getUint32(i + 18, true); const nameLen = view.getUint16(i + 26, true); const extra = view.getUint16(i + 28, true);
+          const name = new TextDecoder().decode(bytes.slice(i + 30, i + 30 + nameLen));
+          if (name === 'word/document.xml') doc = new TextDecoder().decode(bytes.slice(i + 30 + nameLen + extra, i + 30 + nameLen + extra + size));
+          i += 30 + nameLen + extra + size;
+        }
+        const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+        const xml = new DOMParser().parseFromString(doc, 'application/xml');
+        const word = [...xml.getElementsByTagNameNS(W, 'p')].filter((p) => p.getElementsByTagNameNS(W, 'pStyle')[0]?.getAttributeNS(W, 'val') === 'Heading1').map((p) => p.textContent);
+        const text = await blobs[1].text();
+        return { word, text };
+      });
+      const textOrder = screen.map((h) => got.text.indexOf('\n' + h.toUpperCase() + '\n'));
+      ok(got.word.join('|') === screen.join('|') && textOrder.every((v, i, a) => v >= 0 && (!i || v > a[i - 1])), `downloads: ${label} Word and plain text use the same section order as the screen (${got.word.slice(0, 3).join(', ')})`);
+    }
+    await page.selectOption('#previewTpl', 'professional');
+    await page.waitForSelector('#modal .resume-sheet.tpl-professional');
+    await page.waitForTimeout(250);
     // Print: tips about browser headers and footers before the print window opens.
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await page.click('#modal [data-action=printResume]');
@@ -411,6 +458,10 @@ async (page) => {
     ok(tScholar.note.includes('Education before Work Experience') && tScholar.accentUnused, 'editor: Scholar explains its CV order (' + tScholar.note + ')');
     const tTwo = await tplHelp('twocolumn');
     ok(tTwo.note.includes('left sidebar') && tTwo.side === 2 && !tTwo.accentUnused, 'editor: Two Column marks the sections that go in the sidebar');
+    const tCred = await tplHelp('credentials');
+    ok(tCred.note.includes('Licenses & Certifications') && !tCred.accentUnused, 'editor: Credentials explains where certifications print');
+    const tCollege = await tplHelp('collegiate');
+    ok(tCollege.note.includes('Education comes first') && tCollege.accentUnused, 'editor: Collegiate explains its order and that it prints in black');
     const tModern = await tplHelp('modern');
     ok(!tModern.note && !tModern.accentUnused && tModern.side === 0 && tModern.accentHelp.startsWith('Used for headings'), 'editor: a standard template shows no extra notes');
     await page.click('#modal [data-close]');

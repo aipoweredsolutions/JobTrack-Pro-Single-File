@@ -27,13 +27,36 @@ export const TEMPLATES = [
   { value: 'scholar', label: 'Scholar', desc: 'An academic CV in Garamond, with education first and centred small-caps headings. Ignores the accent colour.' },
   { value: 'formal', label: 'Formal', desc: 'Baskerville with an uppercase name, a double rule and centred headings between rules.' },
   { value: 'refined', label: 'Refined', desc: 'A large display-serif name above letter-spaced headings and hairline rules.' },
+  { value: 'collegiate', label: 'Collegiate', desc: 'The university career-office format for students and recent graduates: Education first, employer above each job title, black and white. Ignores the accent colour.' },
+  { value: 'engineer', label: 'Engineer', desc: 'The dense one-page layout popular for software roles: Education, then Experience, Projects and Skills, with small-caps headings.' },
+  { value: 'hybrid', label: 'Hybrid', desc: 'For career changers: your skills come straight after the summary, above a full, dated work history.' },
+  { value: 'credentials', label: 'Credentials', desc: 'For nursing, teaching, trades and other licensed work: Licenses & Certifications come straight after the summary.' },
   { value: 'twocolumn', label: 'Two Column', columns: 2, desc: 'Shaded sidebar for education and skills beside your experience. Best for emailing or handing to people. For online applications, a one-column template is safer with ATS software.' },
 ];
 // Layout differences that need different markup, not only different styles.
+//   first:    sections moved up to follow the summary (the same order is used on screen, in Word and in plain text)
+//   titles:   a section heading worded for that kind of resume
+//   orgFirst: the employer or school leads each entry and the job title follows (on screen and in print only)
 const LAYOUT = {
   timeline: { datesFirst: true },
-  scholar: { kicker: 'Curriculum Vitae', educationFirst: true },
+  scholar: { kicker: 'Curriculum Vitae', first: ['education'] },
+  collegiate: { first: ['education'], orgFirst: true },
+  engineer: { first: ['education'] },
+  hybrid: { first: ['skills'] },
+  credentials: { first: ['certifications'], titles: { certifications: 'Licenses & Certifications' } },
 };
+// Default section order. The model order (Word and plain text) has always placed the extra section
+// later than the screen does; both are kept as they were, and `first` moves the same sections in each.
+const SCREEN_ORDER = ['summary', 'experience', 'projects', 'volunteering', 'custom', 'education', 'skills', 'certifications', 'awards', 'languages', 'references'];
+const MODEL_ORDER = ['summary', 'experience', 'projects', 'volunteering', 'education', 'skills', 'certifications', 'awards', 'languages', 'custom', 'references'];
+function sectionOrder(base, layout = {}) {
+  const first = (layout.first || []).filter((k) => base.includes(k));
+  if (!first.length) return base;
+  const rest = base.filter((k) => !first.includes(k));
+  const at = rest.indexOf('summary') + 1;
+  return [...rest.slice(0, at), ...first, ...rest.slice(at)];
+}
+const sectionTitle = (layout, key, fallback) => layout.titles?.[key] || fallback;
 const ONE_COLUMN = TEMPLATES.filter((t) => !t.columns).length;
 const TEMPLATE_IDS = TEMPLATES.map((t) => t.value);
 const DEFAULT_ACCENT = '#2a3170';
@@ -233,6 +256,60 @@ export const RESUME_CSS = `
 .resume-sheet.tpl-refined .rs-org{font-weight:500}
 .resume-sheet.tpl-refined .rs-entry+.rs-entry{border-top:0;padding-top:2px}
 
+/* Collegiate: university career-office format. Times, black, education first, employer leads */
+.resume-sheet.tpl-collegiate{padding:16mm 18mm 15mm;color:#000;font-family:"Times New Roman",Times,"Liberation Serif",serif;font-size:14px;line-height:1.32}
+.resume-sheet.tpl-collegiate .rs-head{text-align:center;padding-bottom:4px}
+.resume-sheet.tpl-collegiate .rs-head h1{font-size:25px;font-weight:700;letter-spacing:.01em}
+.resume-sheet.tpl-collegiate .rs-role{margin-top:2px;font-size:14px;font-weight:400}
+.resume-sheet.tpl-collegiate .rs-contact,.resume-sheet.tpl-collegiate .rs-meta{color:#000}
+.resume-sheet.tpl-collegiate .rs-contact{margin-top:3px;font-size:13px;letter-spacing:0}
+.resume-sheet.tpl-collegiate .rs-section{margin-top:13px}
+.resume-sheet.tpl-collegiate .rs-section>h2{margin-bottom:6px;padding-bottom:1px;border-bottom:1px solid #000;color:#000;font-size:14px;letter-spacing:.04em}
+.resume-sheet.tpl-collegiate .rs-entry h3{font-size:14px}
+.resume-sheet.tpl-collegiate .rs-meta{font-size:13.5px;font-style:italic}
+.resume-sheet.tpl-collegiate .rs-org{font-weight:400}
+.resume-sheet.tpl-collegiate .rs-entry+.rs-entry{border-top:0;padding-top:0}
+.resume-sheet.tpl-collegiate .rs-entry{margin-top:9px}
+
+/* Engineer: dense one-page software layout. Small-caps name and headings, black rules */
+.resume-sheet.tpl-engineer{padding:13mm 15mm 12mm;color:#111;font-family:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;font-size:13px;line-height:1.3}
+.resume-sheet.tpl-engineer .rs-head{text-align:center;padding-bottom:2px}
+.resume-sheet.tpl-engineer .rs-head h1{font-size:34px;font-weight:700;font-variant:small-caps;letter-spacing:.01em}
+.resume-sheet.tpl-engineer .rs-role{margin-top:1px;font-size:13.5px;font-weight:400}
+.resume-sheet.tpl-engineer .rs-contact{margin-top:3px;color:#111;font-size:12.5px;letter-spacing:0}
+.resume-sheet.tpl-engineer .rs-section{margin-top:11px}
+.resume-sheet.tpl-engineer .rs-section>h2{margin-bottom:5px;padding-bottom:1px;border-bottom:1px solid #111;color:#111;font-size:17px;font-weight:400;font-variant:small-caps;text-transform:none;letter-spacing:.02em}
+.resume-sheet.tpl-engineer .rs-entry{margin-top:7px}
+.resume-sheet.tpl-engineer .rs-entry h3{font-size:13.5px}
+.resume-sheet.tpl-engineer .rs-meta{color:#111;font-size:12.5px;font-style:italic}
+.resume-sheet.tpl-engineer .rs-org{font-weight:400}
+.resume-sheet.tpl-engineer .rs-bullets{margin-top:2px}
+.resume-sheet.tpl-engineer .rs-bullets li{margin:1px 0}
+.resume-sheet.tpl-engineer .rs-entry+.rs-entry{border-top:0;padding-top:0}
+
+/* Hybrid: skills right after the summary, in a lightly tinted panel */
+.resume-sheet.tpl-hybrid{padding:16mm 17mm 15mm;font-family:"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.45}
+.resume-sheet.tpl-hybrid .rs-head{padding-bottom:8px}
+.resume-sheet.tpl-hybrid .rs-head h1{font-size:34px;font-weight:700;letter-spacing:-.03em;color:#111}
+.resume-sheet.tpl-hybrid .rs-role{color:var(--ra);font-size:15px}
+.resume-sheet.tpl-hybrid .rs-section{margin-top:16px}
+.resume-sheet.tpl-hybrid .rs-section>h2{padding-bottom:0;color:var(--ra);font-size:12px;letter-spacing:.16em}
+.resume-sheet.tpl-hybrid .rs-section[data-sec=skills]{padding:10px 13px 11px;border-radius:6px;background:color-mix(in srgb,var(--ra) 8%,#fff)}
+.resume-sheet.tpl-hybrid .rs-section[data-sec=skills]>p{font-size:14px;font-weight:600;line-height:1.55}
+.resume-sheet.tpl-hybrid .rs-entry+.rs-entry{border-top-color:color-mix(in srgb,var(--ra) 16%,#fff)}
+
+/* Credentials: licenses and certifications right after the summary, in a ruled box */
+.resume-sheet.tpl-credentials{padding:16mm 17mm 15mm;font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:14px;line-height:1.42}
+.resume-sheet.tpl-credentials .rs-head{padding-bottom:10px;border-bottom:2px solid var(--ra)}
+.resume-sheet.tpl-credentials .rs-head h1{font-size:32px;font-weight:700;letter-spacing:-.02em;color:#111}
+.resume-sheet.tpl-credentials .rs-role{font-size:15px}
+.resume-sheet.tpl-credentials .rs-section{margin-top:15px}
+.resume-sheet.tpl-credentials .rs-section>h2{padding-bottom:3px;border-bottom:1px solid #d1d5db;color:#111;font-size:13px;letter-spacing:.12em}
+.resume-sheet.tpl-credentials .rs-section[data-sec=certifications]{padding:9px 13px 10px;border:1.5px solid var(--ra);border-radius:4px}
+.resume-sheet.tpl-credentials .rs-section[data-sec=certifications]>h2{border-bottom:0;padding-bottom:0;color:var(--ra)}
+.resume-sheet.tpl-credentials .rs-section[data-sec=certifications] li{font-weight:600}
+.resume-sheet.tpl-credentials .rs-entry+.rs-entry{border-top:0;padding-top:2px}
+
 /* Pages: the preview and print show the resume as separate A4 sheets. Each page uses the print
    margins (14 mm, from the @page rule) so the screen shows exactly what prints; the extra 4 mm at
    the bottom leaves room for small differences between browsers. */
@@ -388,6 +465,8 @@ function section(title, body, key = '') {
 function entry(heading, org, x, bulletDetails, layout = {}) {
   const dates = esc(dateRange(x));
   const when = layout.datesFirst && dates ? `<p class="rs-when">${dates}</p>` : '';
+  // Employer-first layouts (Collegiate) lead with the organisation and put the title in the details line.
+  if (layout.orgFirst && org) [heading, org] = [org, heading];
   const meta = [org ? `<span class="rs-org">${esc(org)}</span>` : '', esc(x.location || ''), when ? '' : dates].filter(Boolean).join(' | ');
   const items = bulletList(x.details);
   const details = !items.length ? '' : bulletDetails || items.length > 1
@@ -398,28 +477,30 @@ function entry(heading, org, x, bulletDetails, layout = {}) {
 
 /** Plain description of a resume, in print order, shared by the plain-text and Word exports. */
 export function resumeModel(r) {
+  const layout = LAYOUT[tplId(r.template)] || {};
   const entries = (list, heading, org, alwaysBullets) => arr(list).map((x) => ({
     heading: x[heading] || '', org: x[org] || '', location: x.location || '', dates: dateRange(x), bullets: bulletList(x.details), alwaysBullets,
   }));
-  const sections = [];
-  const add = (title, body) => sections.push({ title, ...body });
-  if (r.summary && r.summary.trim()) add('Professional Summary', { text: r.summary.trim() });
-  if (arr(r.experience).length) add('Work Experience', { entries: entries(r.experience, 'title', 'company', true) });
-  if (arr(r.projects).length) add('Projects', { entries: entries(r.projects, 'title', 'company', true) });
-  if (arr(r.volunteering).length) add('Volunteer Experience', { entries: entries(r.volunteering, 'title', 'company', true) });
-  if (arr(r.education).length) add('Education', { entries: entries(r.education, 'qualification', 'school', false) });
+  const parts = {};
+  const add = (key, title, body) => { parts[key] = { title: sectionTitle(layout, key, title), ...body }; };
+  if (r.summary && r.summary.trim()) add('summary', 'Professional Summary', { text: r.summary.trim() });
+  if (arr(r.experience).length) add('experience', 'Work Experience', { entries: entries(r.experience, 'title', 'company', true) });
+  if (arr(r.projects).length) add('projects', 'Projects', { entries: entries(r.projects, 'title', 'company', true) });
+  if (arr(r.volunteering).length) add('volunteering', 'Volunteer Experience', { entries: entries(r.volunteering, 'title', 'company', true) });
+  if (arr(r.education).length) add('education', 'Education', { entries: entries(r.education, 'qualification', 'school', false) });
   const skills = textList(r.skills);
-  if (skills.length) add('Skills', { text: skills.join(', ') });
+  if (skills.length) add('skills', 'Skills', { text: skills.join(', ') });
   const certs = lineList(r.certifications);
-  if (certs.length) add('Certifications', { list: certs });
+  if (certs.length) add('certifications', 'Certifications', { list: certs });
   const awards = bulletList(r.awards);
-  if (awards.length) add('Awards', { list: awards });
+  if (awards.length) add('awards', 'Awards', { list: awards });
   const langs = textList(r.languages);
-  if (langs.length) add('Languages', { text: langs.join(', ') });
+  if (langs.length) add('languages', 'Languages', { text: langs.join(', ') });
   const customTitle = String(r.customTitle || '').trim().slice(0, 40);
   const customBody = String(r.customBody || '').trim();
-  if (customTitle && customBody) add(customTitle, { text: customBody });
-  if (r.references && r.references.trim()) add('References', { text: r.references.trim() });
+  if (customTitle && customBody) add('custom', customTitle, { text: customBody });
+  if (r.references && r.references.trim()) add('references', 'References', { text: r.references.trim() });
+  const sections = sectionOrder(MODEL_ORDER, layout).map((k) => parts[k]).filter(Boolean);
   return {
     name: r.fullName || 'Your name',
     role: r.role || '',
@@ -443,29 +524,29 @@ export function resumeMarkup(r, tplOverride) {
   const contact = contactLine(r);
   const bullets = (list) => `<ul class="rs-bullets">${list.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`;
   const twoCol = tpl === 'twocolumn';
-  const main = [
-    r.summary ? section('Professional Summary', `<p class="rs-text">${esc(r.summary)}</p>`, 'summary') : '',
-    section('Work Experience', exp, 'experience'),
-    section('Projects', proj, 'projects'),
-    section('Volunteer Experience', vol, 'volunteering'),
-    (String(r.customTitle || '').trim() && String(r.customBody || '').trim()) ? section(esc(String(r.customTitle).trim().slice(0, 40)), `<p class="rs-text">${esc(String(r.customBody).trim())}</p>`, 'custom') : '',
-  ];
-  const side = [
-    section('Education', edu, 'education'),
-    skills.length ? section('Skills', twoCol ? bullets(skills) : `<p>${skills.map(esc).join(', ')}</p>`, 'skills') : '',
-    certs.length ? section('Certifications', bullets(certs), 'certifications') : '',
-    awards.length ? section('Awards', bullets(awards), 'awards') : '',
-    langs.length ? section('Languages', twoCol ? bullets(langs) : `<p>${langs.map(esc).join(', ')}</p>`, 'languages') : '',
-    r.references && r.references.trim() ? section('References', `<p class="rs-text">${esc(r.references.trim())}</p>`, 'references') : '',
-  ];
+  const title = (key, fallback) => sectionTitle(layout, key, fallback);
+  const customTitle = String(r.customTitle || '').trim().slice(0, 40);
+  const customBody = String(r.customBody || '').trim();
+  const parts = {
+    summary: r.summary ? section(title('summary', 'Professional Summary'), `<p class="rs-text">${esc(r.summary)}</p>`, 'summary') : '',
+    experience: section(title('experience', 'Work Experience'), exp, 'experience'),
+    projects: section(title('projects', 'Projects'), proj, 'projects'),
+    volunteering: section(title('volunteering', 'Volunteer Experience'), vol, 'volunteering'),
+    custom: customTitle && customBody ? section(esc(customTitle), `<p class="rs-text">${esc(customBody)}</p>`, 'custom') : '',
+    education: section(title('education', 'Education'), edu, 'education'),
+    skills: skills.length ? section(title('skills', 'Skills'), twoCol ? bullets(skills) : `<p>${skills.map(esc).join(', ')}</p>`, 'skills') : '',
+    certifications: certs.length ? section(esc(title('certifications', 'Certifications')), bullets(certs), 'certifications') : '',
+    awards: awards.length ? section(title('awards', 'Awards'), bullets(awards), 'awards') : '',
+    languages: langs.length ? section(title('languages', 'Languages'), twoCol ? bullets(langs) : `<p>${langs.map(esc).join(', ')}</p>`, 'languages') : '',
+    references: r.references && r.references.trim() ? section(title('references', 'References'), `<p class="rs-text">${esc(r.references.trim())}</p>`, 'references') : '',
+  };
   const kicker = layout.kicker ? `<p class="rs-kicker">${esc(layout.kicker)}</p>` : '';
   const head = `<header class="rs-head">${kicker}<h1>${esc(r.fullName || 'Your name')}</h1>${r.role ? `<p class="rs-role">${esc(r.role)}</p>` : ''}${contact ? `<p class="rs-contact">${contact}</p>` : ''}</header>`;
-  // Scholar (an academic CV) moves Education up to follow the summary.
-  if (layout.educationFirst && side[0]) main.splice(r.summary ? 1 : 0, 0, side.shift());
   // Two Column keeps the main column first in the page (reading order) and places the sidebar on the left with CSS.
+  const MAIN = ['summary', 'experience', 'projects', 'volunteering', 'custom'];
   const body = twoCol
-    ? `<div class="rs-cols"><div class="rs-main">${main.join('')}</div><aside class="rs-side">${side.join('')}</aside></div>`
-    : [...main, ...side].join('');
+    ? `<div class="rs-cols"><div class="rs-main">${MAIN.map((k) => parts[k]).join('')}</div><aside class="rs-side">${SCREEN_ORDER.filter((k) => !MAIN.includes(k)).map((k) => parts[k]).join('')}</aside></div>`
+    : sectionOrder(SCREEN_ORDER, layout).map((k) => parts[k]).join('');
   return `<article class="resume-sheet tpl-${tpl}" style="--ra:${esc(accentOf(r.accent))}">${head}${body}</article>`;
 }
 
@@ -639,12 +720,16 @@ function draftResume(form, base) {
 // ---- Editor help: what each template does with the form, and where each part lands on the pages ----
 
 // Templates whose design is black and white, so the accent colour is not used.
-const NO_ACCENT = new Set(['minimal', 'plain', 'scholar']);
+const NO_ACCENT = new Set(['minimal', 'plain', 'scholar', 'collegiate', 'engineer']);
 // What a template does differently with the content, so the form does not look broken.
 const TEMPLATE_NOTES = {
   twocolumn: 'Education, Skills, Certifications, Awards, Languages and References go in the left sidebar. Everything else is in the main column.',
   scholar: 'Prints as a CV: "Curriculum Vitae" above your name, and Education before Work Experience.',
   timeline: 'Dates print above each title, so give every entry a start date.',
+  collegiate: 'Education comes first, and each entry leads with the employer or school, then the job title. Word and plain-text downloads keep the job title first.',
+  engineer: 'Education comes first, then Work Experience, Projects and Skills. Keep it to one page.',
+  hybrid: 'Skills print straight after your summary. List the six to eight that matter most for this job, and show them in action in your work history.',
+  credentials: 'Your certifications print straight after the summary as "Licenses & Certifications". Put one per line, with the issuer, number or state, and expiry date.',
 };
 // Form fields that belong to one resume section, so the preview can show the part being edited.
 const FIELD_SECTION = { summary: 'summary', skills: 'skills', certifications: 'certifications', languages: 'languages', awards: 'awards', references: 'references', customTitle: 'custom', customBody: 'custom' };

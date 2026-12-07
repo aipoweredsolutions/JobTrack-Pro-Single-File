@@ -49,7 +49,7 @@ Suggested listing:
 > Every application. Every interview. Every opportunity. One place.
 > A private job application tracker in a single file. Double-click to open. No install, no account, no subscription and no internet needed.
 > - Dashboard, pipeline board, interview and follow-up tracking, calendar
-> - Resume builder with sixteen templates, including fifteen ATS-friendly one-column designs
+> - Resume builder with twenty templates, including nineteen ATS-friendly one-column designs
 > - 8 professional email templates, salary comparison, reports and CSV export
 > - Built-in backup and restore
 > - For Windows, Mac and Linux computers (Chrome or Edge recommended)
