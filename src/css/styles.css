@@ -369,6 +369,9 @@ body.printing-resume > #confirm,
 body.printing-resume > .toasts { display: none !important; }
 body.printing-resume #resumePrint { display: block; }
 body.printing-resume #resumePrint .resume-sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+/* Paginated resumes print one preview page per printed page. */
+body.printing-resume #resumePrint .rs-page { break-after: page; page-break-after: always; }
+body.printing-resume #resumePrint .rs-page:last-child { break-after: auto; page-break-after: auto; }
 @media print {
   @page { size: A4; margin: 14mm; }
   body.printing-resume { background: #fff; }

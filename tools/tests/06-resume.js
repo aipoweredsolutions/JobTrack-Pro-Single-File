@@ -16,9 +16,9 @@ async (page) => {
     await page.goto(__APP__ + '#/resumes');
     await page.waitForTimeout(200);
     ok((await page.textContent('#view')).includes('Create your first resume'), 'resume: empty state');
-    ok(await page.locator('.rt-card').count() === 7, 'templates: gallery shows seven templates (six one-column plus Two Column)');
+    ok(await page.locator('.rt-card').count() === 16, 'templates: gallery shows sixteen templates (fifteen one-column plus Two Column)');
     const ats = await page.evaluate(() => {
-      const ids = ['modern', 'classic', 'professional', 'executive', 'minimal', 'compact'];
+      const ids = ['modern', 'classic', 'professional', 'executive', 'minimal', 'compact', 'heritage', 'boardroom', 'timeline', 'technical', 'clean', 'plain', 'scholar', 'formal', 'refined'];
       const bad = [];
       for (const id of ids) {
         const sheet = document.querySelector(`.rt-card[data-template-card=${id}] .resume-sheet.tpl-${id}`);
@@ -34,10 +34,22 @@ async (page) => {
         if (!sheet.querySelector('.rs-entry ul.rs-bullets li')) bad.push(id + ': bullets');
       }
       const fonts = new Set(ids.map((id) => getComputedStyle(document.querySelector(`.rt-card .tpl-${id}`)).fontFamily));
-      if (fonts.size < 3) bad.push('fonts not varied');
+      if (fonts.size < 6) bad.push('fonts not varied (' + fonts.size + ')');
       return bad;
     });
-    ok(ats.length === 0, 'templates: all six one-column templates are single-column text with standard headings ' + ats.join('; '));
+    ok(ats.length === 0, 'templates: all fifteen one-column templates are single-column text with standard headings ' + ats.join('; '));
+    const looks = await page.evaluate(() => {
+      const s = (id) => document.querySelector(`.rt-card[data-template-card=${id}] .resume-sheet.tpl-${id}`);
+      const heads = (id) => [...s(id).querySelectorAll('h2')].map((h) => h.textContent.trim());
+      const first = s('timeline').querySelector('.rs-entry');
+      return {
+        scholar: heads('scholar').indexOf('Education') < heads('scholar').indexOf('Work Experience') && s('scholar').querySelector('.rs-head').textContent.includes('Curriculum Vitae'),
+        others: heads('plain').indexOf('Work Experience') < heads('plain').indexOf('Education'),
+        timeline: first.firstElementChild.matches('.rs-when') && first.firstElementChild.textContent.includes('Present') && !first.querySelector('.rs-meta').textContent.includes('Present'),
+      };
+    });
+    ok(looks.scholar && looks.others, 'templates: Scholar is a CV with Education before Work Experience; the others keep the standard order');
+    ok(looks.timeline, 'templates: Timeline shows each entry\'s dates above its title');
     const two = await page.evaluate(() => {
       const sheet = document.querySelector('.rt-card[data-template-card=twocolumn] .resume-sheet.tpl-twocolumn');
       if (!sheet) return { missing: true };
@@ -82,7 +94,7 @@ async (page) => {
     await page.click('.rt-card[data-template-card=executive] [data-action=newResume]');
     await page.waitForSelector('#f_fullName');
     ok(await page.isChecked('input[name=template][value=executive]'), 'templates: "Use template" preselects it in the editor');
-    ok(await page.locator('input[name=template]').count() === 7, 'templates: editor offers seven templates');
+    ok(await page.locator('input[name=template]').count() === 16, 'templates: editor offers sixteen templates');
     await page.click('#modal [data-close]');
     await closed();
     await page.click('[data-action=newResume]');
@@ -293,6 +305,69 @@ async (page) => {
     await page.locator('#modal .check-list input').first().check();
     await page.waitForTimeout(50);
     ok((await page.textContent('#resumeMatch')).toLowerCase().includes('phonics'), 'editor: job match lists a description word that is not on the resume');
+    await page.click('#modal [data-close]');
+    await closed();
+    // Pages: a long resume is laid out as A4 pages in the preview, the editor and print.
+    await page.evaluate(async () => {
+      const s = window.__jt?.store || await import('/js/store.js');
+      const line = (n) => `Led a measurable improvement, number ${n}, across the department and reported the result each term to the governors.`;
+      const job = (title, company, start, end, n) => ({ id: 'p' + title, title, company, location: 'Austin, TX', start, end, details: Array.from({ length: n }, (_, i) => line(i + 1)).join('\n') });
+      await s.save('resumes', {
+        name: 'Long resume', fullName: 'Maximiliana Alexandra Fitzgerald-Okonkwo', role: 'Head of Mathematics', email: 'max@example.com', template: 'heritage', accent: '#2a3170',
+        summary: 'Mathematics leader with fifteen years in secondary schools.',
+        experience: [job('Head of Mathematics', 'Riverdale High School', '2019', '', 7), job('Deputy Head of Mathematics', 'Northside School', '2014', '2019', 16), job('Mathematics Teacher', 'Hillview Academy', '2010', '2014', 6)],
+        education: [{ id: 'e1', qualification: 'MA Education', school: 'University of Texas at Austin', start: '2008', end: '2010' }],
+        projects: [], volunteering: [], skills: 'Curriculum design, Coaching, Assessment', certifications: '', languages: '', awards: '', references: '', appIds: [],
+      }, { silent: true });
+      window.dispatchEvent(new Event('jt:rerender'));
+    });
+    await page.waitForTimeout(200);
+    await page.click('.resume-card:has-text("Long resume") [data-action=previewResume]');
+    await page.waitForSelector('#modal .rs-page');
+    const paged = await page.evaluate(() => {
+      const pages = [...document.querySelectorAll('#modal .resume-preview .rs-page')];
+      const text = pages.map((p) => p.textContent).join(' ');
+      const tall = pages.filter((p) => Math.abs(p.offsetHeight - (p.offsetWidth * 297) / 210) > 2).length;
+      const order = [1, 7, 8, 16].map((n) => text.indexOf(`number ${n},`));
+      const h1 = pages[0].querySelector('h1');
+      const r = document.createRange(); r.selectNodeContents(h1);
+      return {
+        count: pages.length, tall,
+        cont: [...document.querySelectorAll('#modal .rs-cont')].map((c) => c.textContent),
+        titles: [...document.querySelectorAll('#modal .rs-page h3')].filter((h) => h.textContent === 'Deputy Head of Mathematics').length,
+        headings: [...document.querySelectorAll('#modal .rs-page h2')].filter((h) => h.textContent === 'Work Experience').length,
+        ordered: order.every((v, i, a) => v >= 0 && (!i || v > a[i - 1])),
+        nameLines: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size,
+      };
+    });
+    ok(paged.count >= 2 && paged.tall === 0, 'pages: a long resume is shown as ' + paged.count + ' separate A4 pages, none taller than a page');
+    ok(paged.cont.includes('Deputy Head of Mathematics (continued)') && paged.titles === 1, 'pages: a role split across pages carries on as "(continued)" and its title is not repeated (' + paged.cont.join(', ') + ')');
+    ok(paged.headings === 1 && paged.ordered, 'pages: section headings are not repeated and the text stays in reading order');
+    ok(paged.nameLines === 1, 'pages: a long name is shrunk to fit on one line');
+    await page.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+    await page.click('#modal [data-action=printResume]');
+    await page.waitForTimeout(200);
+    if (await page.isVisible('#confirm')) await page.click('#confirm-yes');
+    await page.waitForTimeout(150);
+    await page.emulateMedia({ media: 'print' });
+    const printed = await page.evaluate(() => {
+      const pages = [...document.querySelectorAll('#resumePrint .rs-page')];
+      return { count: pages.length, breaks: pages.map((p) => getComputedStyle(p).breakAfter) };
+    });
+    await page.emulateMedia({ media: 'screen' });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    ok(printed.count === paged.count && printed.breaks.slice(0, -1).every((b) => b === 'page') && printed.breaks.at(-1) !== 'page', 'pages: print uses the same ' + printed.count + ' pages, with a page break after each one but the last');
+    await page.selectOption('#previewTpl', 'twocolumn');
+    await page.waitForSelector('#modal .resume-sheet.tpl-twocolumn');
+    ok(await page.locator('#modal .rs-page').count() === 0 && await page.locator('#modal .resume-sheet').count() === 1, 'pages: Two Column stays one flowing sheet');
+    await page.keyboard.press('Escape');
+    await closed();
+    await page.click('.resume-card:has-text("Long resume") [data-action=editResume]');
+    await page.waitForSelector('#resumeLive .resume-sheet');
+    await page.check('input[name=template][value=heritage]');
+    await page.waitForTimeout(100);
+    const live = await page.evaluate(() => ({ pages: document.querySelectorAll('#resumeLive .rs-page').length, fit: document.querySelector('#resumeFit').textContent }));
+    ok(live.pages === paged.count && live.fit === `About ${paged.count} pages`, 'pages: the editor preview shows the same pages and counts them (' + live.fit + ')');
     await page.click('#modal [data-close]');
     await closed();
     ok(errs.length === 0, 'no page errors: ' + errs.join(' / '));

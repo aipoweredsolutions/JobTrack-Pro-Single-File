@@ -2,6 +2,7 @@
 
 ## Unreleased – Single-File Edition
 
+- Resume builder: nine new one-column templates (Heritage, Boardroom, Timeline, Technical, Clean, Plain, Scholar, Formal and Refined), for sixteen in all. Each follows the same ATS rules as the others and has its own Word styling. Previews, the editor and print now lay a resume out as A4 pages: the PDF breaks pages exactly where the preview does, a role that does not fit carries on at the top of the next page as "Job title (continued)", the page count is exact for one-column templates, and a long name shrinks to fit on one line. Two Column is unchanged.
 - Resume editor: a live preview updates as you type, shows whether the resume is about one page or more, lists anything still missing, and compares the resume with the job description of a linked application. An optional extra section covers headings such as Publications.
 - Resume templates: stronger type, accent rules and spacing so each of the seven designs is easier to tell apart, while the six one-column templates stay single-column text.
 - Download PDF and Download Word are the two main resume downloads. PDF uses the on-screen design through the browser's Save as PDF step. Word stays a .docx file.

@@ -5,8 +5,9 @@ import { field, opts, formModal, openModal, closeModal, confirmBox, toast, pageH
 import { actions, changes, rerender, go, prefs } from '../core.js';
 import { resumeDocx } from '../resume-docx.js';
 import { readResumeFile } from '../resume-import.js';
+import { renderPages, estimatePages } from '../resume-pages.js';
 
-// Six one-column templates follow common applicant tracking system (ATS) guidelines:
+// Every one-column template follows common applicant tracking system (ATS) guidelines:
 // real text, standard section headings, web-safe fonts, simple bullets, and no tables,
 // images, icons or text boxes. "Two Column" is a sidebar layout for reading by people; its
 // main content comes first in the page so text is still read in a sensible order.
@@ -17,8 +18,22 @@ export const TEMPLATES = [
   { value: 'executive', label: 'Executive', desc: 'Elegant serif with an uppercase name for senior and leadership roles.' },
   { value: 'minimal', label: 'Minimal', desc: 'Black and white with generous spacing. Ignores the accent colour.' },
   { value: 'compact', label: 'Compact', desc: 'Tighter spacing and smaller type to fit more experience on one page.' },
+  { value: 'heritage', label: 'Heritage', desc: 'Centred serif header with a letter-spaced name and small-caps section headings.' },
+  { value: 'boardroom', label: 'Boardroom', desc: 'Large name over a heavy rule, with small letter-spaced headings. Suits senior roles.' },
+  { value: 'timeline', label: 'Timeline', desc: 'Each entry sits on an accent rail with its dates above the title, so career steps are easy to follow.' },
+  { value: 'technical', label: 'Technical', desc: 'Monospace headings and dates with tight rules. Suits engineering and data roles.' },
+  { value: 'clean', label: 'Clean', desc: 'Light grey heading bands and plenty of white space.' },
+  { value: 'plain', label: 'Plain', desc: 'Arial in black with no rules or shading: the safest choice for online application forms. Ignores the accent colour.' },
+  { value: 'scholar', label: 'Scholar', desc: 'An academic CV in Garamond, with education first and centred small-caps headings. Ignores the accent colour.' },
+  { value: 'formal', label: 'Formal', desc: 'Baskerville with an uppercase name, a double rule and centred headings between rules.' },
+  { value: 'refined', label: 'Refined', desc: 'A large display-serif name above letter-spaced headings and hairline rules.' },
   { value: 'twocolumn', label: 'Two Column', columns: 2, desc: 'Shaded sidebar for education and skills beside your experience. Best for emailing or handing to people. For online applications, a one-column template is safer with ATS software.' },
 ];
+// Layout differences that need different markup, not only different styles.
+const LAYOUT = {
+  timeline: { datesFirst: true },
+  scholar: { kicker: 'Curriculum Vitae', educationFirst: true },
+};
 const ONE_COLUMN = TEMPLATES.filter((t) => !t.columns).length;
 const TEMPLATE_IDS = TEMPLATES.map((t) => t.value);
 const DEFAULT_ACCENT = '#2a3170';
@@ -108,6 +123,126 @@ export const RESUME_CSS = `
 .resume-sheet.tpl-twocolumn .rs-side .rs-section>h2{border-bottom-color:color-mix(in srgb,var(--ra) 30%,#fff)}
 .resume-sheet.tpl-twocolumn .rs-side .rs-section:first-child,.resume-sheet.tpl-twocolumn .rs-main .rs-section:first-child{margin-top:0}
 .resume-sheet.tpl-twocolumn .rs-side .rs-bullets{padding-left:16px}
+
+/* Heritage: centred serif header, letter-spaced capitals, small-caps headings */
+.resume-sheet.tpl-heritage{padding:17mm 19mm 16mm;font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;font-size:13.5px;line-height:1.42}
+.resume-sheet.tpl-heritage .rs-head{text-align:center;padding-bottom:11px;border-bottom:1px solid var(--ra)}
+.resume-sheet.tpl-heritage .rs-head h1{font-size:22px;font-weight:600;letter-spacing:.17em;text-transform:uppercase}
+.resume-sheet.tpl-heritage .rs-role{font-size:14.5px;font-weight:400;font-style:italic}
+.resume-sheet.tpl-heritage .rs-contact{font-family:Arial,Helvetica,sans-serif;font-size:11.5px}
+.resume-sheet.tpl-heritage .rs-section{margin-top:15px}
+.resume-sheet.tpl-heritage .rs-section>h2{margin-bottom:7px;padding-bottom:2px;border-bottom:1px solid var(--ra);color:#1f2430;font-size:15.5px;font-weight:600;font-variant:small-caps;text-transform:none;letter-spacing:.08em}
+.resume-sheet.tpl-heritage .rs-org{font-style:italic;font-weight:400}
+.resume-sheet.tpl-heritage .rs-entry+.rs-entry{border-top:0;padding-top:0}
+
+/* Boardroom: large black name over a heavy rule; small accent headings over a hairline */
+.resume-sheet.tpl-boardroom{padding:16mm 17mm 15mm;font-family:"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.45}
+.resume-sheet.tpl-boardroom .rs-head{padding-bottom:12px;border-bottom:3px solid #111}
+.resume-sheet.tpl-boardroom .rs-head h1{font-size:40px;line-height:1;font-weight:700;letter-spacing:-.035em;color:#111}
+.resume-sheet.tpl-boardroom .rs-role{margin-top:7px;font-size:12.5px;text-transform:uppercase;letter-spacing:.14em;color:#374151}
+.resume-sheet.tpl-boardroom .rs-section{margin-top:17px}
+.resume-sheet.tpl-boardroom .rs-section>h2{padding-bottom:4px;border-bottom:1px solid #cfd3dc;color:var(--ra);font-size:11px;letter-spacing:.2em}
+.resume-sheet.tpl-boardroom .rs-entry h3{font-size:15px}
+.resume-sheet.tpl-boardroom .rs-org{font-weight:700}
+
+/* Timeline: entries on an accent rail, dates above each title */
+.resume-sheet.tpl-timeline{padding:16mm 17mm 15mm;font-family:"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.42}
+.resume-sheet.tpl-timeline .rs-head{padding-bottom:10px;border-bottom:2px solid #111}
+.resume-sheet.tpl-timeline .rs-head h1{font-size:32px;font-weight:600;letter-spacing:-.03em;color:#111}
+.resume-sheet.tpl-timeline .rs-role{font-weight:400}
+.resume-sheet.tpl-timeline .rs-section>h2{margin-bottom:8px;padding-bottom:0;color:var(--ra);font-size:11.5px;letter-spacing:.16em}
+/* The rail and dot are background images, not positioned boxes: positioned boxes are painted
+   after the rest of the page, which would put their text out of order in a printed PDF. */
+.resume-sheet.tpl-timeline .rs-entry{margin-top:0;padding:0 0 12px 22px;border-top:0;
+  background:radial-gradient(circle at 6px 9px,#fff 0 2.4px,var(--ra) 2.6px 5.4px,transparent 5.8px) no-repeat,linear-gradient(var(--ra),var(--ra)) 5px 0/2px 100% no-repeat}
+.resume-sheet.tpl-timeline .rs-entry+.rs-entry{padding-top:0;border-top:0}
+.resume-sheet.tpl-timeline .rs-entry:last-child{padding-bottom:3px}
+.resume-sheet.tpl-timeline .rs-entry-cont{background:linear-gradient(var(--ra),var(--ra)) 5px 0/2px 100% no-repeat}
+.resume-sheet.tpl-timeline .rs-when{font-size:11.5px;font-weight:600;color:var(--ra);letter-spacing:.03em}
+
+/* Technical: monospace headings, roles and dates with tight rules */
+.resume-sheet.tpl-technical{--mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;padding:14mm 15mm 13mm;font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;line-height:1.42}
+.resume-sheet.tpl-technical .rs-head{padding-bottom:9px;border-bottom:1px solid #111}
+.resume-sheet.tpl-technical .rs-head h1{font-size:30px;font-weight:600;letter-spacing:-.03em;color:#111}
+.resume-sheet.tpl-technical .rs-role{font-family:var(--mono);font-size:12.5px;font-weight:500;letter-spacing:0}
+.resume-sheet.tpl-technical .rs-contact{font-family:var(--mono);font-size:11px;letter-spacing:0}
+.resume-sheet.tpl-technical .rs-section{margin-top:14px}
+.resume-sheet.tpl-technical .rs-section>h2{margin-bottom:7px;padding-bottom:3px;border-bottom:1px solid var(--ra);color:#111;font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.06em}
+.resume-sheet.tpl-technical .rs-entry h3{font-size:14px}
+.resume-sheet.tpl-technical .rs-meta{font-family:var(--mono);font-size:11.5px}
+.resume-sheet.tpl-technical .rs-entry+.rs-entry{padding-top:8px}
+
+/* Clean: light grey heading bands */
+.resume-sheet.tpl-clean{padding:16mm 17mm 15mm;font-family:"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.46}
+.resume-sheet.tpl-clean .rs-head{padding-bottom:6px}
+.resume-sheet.tpl-clean .rs-head h1{font-size:32px;font-weight:600;letter-spacing:-.03em;color:#111}
+.resume-sheet.tpl-clean .rs-role{font-weight:400;color:#374151}
+.resume-sheet.tpl-clean .rs-section{margin-top:16px}
+.resume-sheet.tpl-clean .rs-section>h2{margin-bottom:9px;padding:5px 9px;background:#ececec;color:#1f2430;font-size:11.5px;letter-spacing:.15em}
+.resume-sheet.tpl-clean .rs-entry+.rs-entry{border-top:0;padding-top:2px}
+
+/* Plain: Arial in black, no rules or shading */
+.resume-sheet.tpl-plain{padding:19mm 20mm 17mm;color:#000;font-family:Arial,Helvetica,"Liberation Sans",sans-serif;font-size:13.5px;line-height:1.4}
+.resume-sheet.tpl-plain .rs-head{padding-bottom:4px}
+.resume-sheet.tpl-plain .rs-head h1{font-size:24px;letter-spacing:0}
+.resume-sheet.tpl-plain .rs-role{margin-top:2px;font-size:14.5px;font-weight:400}
+.resume-sheet.tpl-plain .rs-contact,.resume-sheet.tpl-plain .rs-meta{color:#000}
+.resume-sheet.tpl-plain .rs-contact{margin-top:4px;font-size:13px}
+.resume-sheet.tpl-plain .rs-section{margin-top:17px}
+.resume-sheet.tpl-plain .rs-section>h2{margin-bottom:5px;padding-bottom:0;color:#000;font-size:13.5px;letter-spacing:.03em}
+.resume-sheet.tpl-plain .rs-entry h3{font-size:13.5px}
+.resume-sheet.tpl-plain .rs-org{font-weight:400}
+.resume-sheet.tpl-plain .rs-entry+.rs-entry{border-top:0;padding-top:0}
+
+/* Scholar: academic CV, centred small-caps headings, education first */
+.resume-sheet.tpl-scholar{padding:16mm 19mm 15mm;color:#111;font-family:Garamond,"EB Garamond","Palatino Linotype",Palatino,Georgia,serif;font-size:15px;line-height:1.38}
+.resume-sheet.tpl-scholar .rs-head{text-align:center;padding-bottom:6px}
+.resume-sheet.tpl-scholar .rs-kicker{font-size:14px;font-variant:small-caps;letter-spacing:.18em}
+.resume-sheet.tpl-scholar .rs-head h1{margin-top:2px;font-size:32px;font-weight:500;letter-spacing:.01em}
+.resume-sheet.tpl-scholar .rs-role{font-size:15px;font-weight:400;font-style:italic}
+.resume-sheet.tpl-scholar .rs-contact{color:#111;font-size:13.5px}
+.resume-sheet.tpl-scholar .rs-section{margin-top:15px}
+.resume-sheet.tpl-scholar .rs-section>h2{margin-bottom:6px;padding-bottom:0;text-align:center;color:#111;font-size:17px;font-weight:600;font-variant:small-caps;text-transform:none;letter-spacing:.1em}
+.resume-sheet.tpl-scholar .rs-entry h3{font-size:15.5px;font-weight:600}
+.resume-sheet.tpl-scholar .rs-meta{color:#111;font-size:14px}
+.resume-sheet.tpl-scholar .rs-org{font-style:italic;font-weight:400}
+.resume-sheet.tpl-scholar .rs-entry+.rs-entry{border-top:0;padding-top:0}
+
+/* Formal: uppercase name over a double rule; centred headings between rules */
+.resume-sheet.tpl-formal{padding:17mm 20mm 15mm;font-family:Baskerville,"Baskerville Old Face","Libre Baskerville","Book Antiqua",Georgia,serif;font-size:13px;line-height:1.45}
+.resume-sheet.tpl-formal .rs-head{text-align:center;padding-bottom:4px}
+.resume-sheet.tpl-formal .rs-head h1{padding-bottom:8px;border-bottom:4px double var(--ra);font-size:22px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#111}
+.resume-sheet.tpl-formal .rs-role{margin-top:8px;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.16em}
+.resume-sheet.tpl-formal .rs-contact{margin-top:5px;font-family:Arial,Helvetica,sans-serif;font-size:11.5px}
+.resume-sheet.tpl-formal .rs-section{margin-top:16px}
+.resume-sheet.tpl-formal .rs-section>h2{margin-bottom:8px;padding-bottom:0;text-align:center;background:linear-gradient(var(--ra),var(--ra)) center/100% 1px no-repeat;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:11.5px;letter-spacing:.18em}
+.resume-sheet.tpl-formal .rs-section>h2>span{padding:0 12px;background:#fff}
+.resume-sheet.tpl-formal .rs-entry h3{font-size:14px}
+.resume-sheet.tpl-formal .rs-org{font-style:italic;font-weight:400}
+.resume-sheet.tpl-formal .rs-entry+.rs-entry{border-top:0;padding-top:0}
+
+/* Refined: large display-serif name, letter-spaced headings, hairline rules */
+.resume-sheet.tpl-refined{padding:16mm 18mm 15mm;font-family:"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.46}
+.resume-sheet.tpl-refined .rs-head{padding-bottom:2px}
+.resume-sheet.tpl-refined .rs-head h1{font-family:Didot,"Bodoni 72","Bodoni MT","Playfair Display","Palatino Linotype",Georgia,serif;font-size:44px;line-height:1.02;font-weight:400;letter-spacing:-.01em;color:#111}
+.resume-sheet.tpl-refined .rs-role{margin-top:7px;font-size:11.5px;text-transform:uppercase;letter-spacing:.22em;color:#374151}
+.resume-sheet.tpl-refined .rs-contact{margin-top:9px;padding-top:7px;border-top:1px solid var(--ra);font-size:11.5px;letter-spacing:.03em}
+.resume-sheet.tpl-refined .rs-section{margin-top:17px}
+.resume-sheet.tpl-refined .rs-section>h2{padding-bottom:4px;border-bottom:1px solid #d5d8df;color:#111;font-size:11px;font-weight:600;letter-spacing:.22em}
+.resume-sheet.tpl-refined .rs-entry h3{font-weight:600}
+.resume-sheet.tpl-refined .rs-org{font-weight:500}
+.resume-sheet.tpl-refined .rs-entry+.rs-entry{border-top:0;padding-top:2px}
+
+/* Pages: the preview and print show the resume as separate A4 sheets. Each page uses the print
+   margins (14 mm, from the @page rule) so the screen shows exactly what prints; the extra 4 mm at
+   the bottom leaves room for small differences between browsers. */
+.rs-measure{position:absolute;left:-10000px;top:0;width:210mm;visibility:hidden;pointer-events:none}
+.resume-sheet.rs-page{width:210mm;max-width:none;min-height:297mm;padding:14mm 14mm 18mm}
+.resume-sheet.rs-measuring{height:297mm;overflow:hidden}
+.rs-pages>.rs-page+.rs-page{margin-top:18px}
+.resume-sheet.rs-page>.rs-section:first-child,.resume-sheet .rs-section-cont{margin-top:0}
+.resume-sheet .rs-section-cont>.rs-entry:first-child,.resume-sheet .rs-entry-cont{margin-top:0;padding-top:0;border-top:0}
+.resume-sheet .rs-cont{font-size:12px;font-style:italic;color:#4b5563}
 
 @media print{.resume-sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .resume-sheet.tpl-twocolumn .rs-head{padding:0 0 4mm}.resume-sheet.tpl-twocolumn .rs-main{padding:5mm 0 0 7mm}.resume-sheet.tpl-twocolumn .rs-side{padding:5mm 5mm 5mm 5mm}}
@@ -246,16 +381,19 @@ function dateRange(r) {
   const end = r.current ? 'Present' : r.end;
   return [r.start, end].filter(Boolean).join(' – ');
 }
+// The heading text sits in a span so a template can draw a rule behind it (Formal).
 function section(title, body) {
-  return body ? `<section class="rs-section"><h2>${title}</h2>${body}</section>` : '';
+  return body ? `<section class="rs-section"><h2><span>${title}</span></h2>${body}</section>` : '';
 }
-function entry(heading, org, x, bulletDetails) {
-  const meta = [org ? `<span class="rs-org">${esc(org)}</span>` : '', esc(x.location || ''), esc(dateRange(x))].filter(Boolean).join(' | ');
+function entry(heading, org, x, bulletDetails, layout = {}) {
+  const dates = esc(dateRange(x));
+  const when = layout.datesFirst && dates ? `<p class="rs-when">${dates}</p>` : '';
+  const meta = [org ? `<span class="rs-org">${esc(org)}</span>` : '', esc(x.location || ''), when ? '' : dates].filter(Boolean).join(' | ');
   const items = bulletList(x.details);
   const details = !items.length ? '' : bulletDetails || items.length > 1
     ? `<ul class="rs-bullets">${items.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
     : `<p class="rs-text">${esc(items[0])}</p>`;
-  return `<div class="rs-entry">${heading ? `<h3>${esc(heading)}</h3>` : ''}${meta ? `<p class="rs-meta">${meta}</p>` : ''}${details}</div>`;
+  return `<div class="rs-entry">${when}${heading ? `<h3>${esc(heading)}</h3>` : ''}${meta ? `<p class="rs-meta">${meta}</p>` : ''}${details}</div>`;
 }
 
 /** Plain description of a resume, in print order, shared by the plain-text and Word exports. */
@@ -293,10 +431,11 @@ export function resumeModel(r) {
 /** ATS-friendly resume markup. `tplOverride` renders the same data with another template. */
 export function resumeMarkup(r, tplOverride) {
   const tpl = tplId(tplOverride || r.template);
-  const exp = arr(r.experience).map((x) => entry(x.title, x.company, x, true)).join('');
-  const proj = arr(r.projects).map((x) => entry(x.title, x.company, x, true)).join('');
-  const vol = arr(r.volunteering).map((x) => entry(x.title, x.company, x, true)).join('');
-  const edu = arr(r.education).map((x) => entry(x.qualification, x.school, x, false)).join('');
+  const layout = LAYOUT[tpl] || {};
+  const exp = arr(r.experience).map((x) => entry(x.title, x.company, x, true, layout)).join('');
+  const proj = arr(r.projects).map((x) => entry(x.title, x.company, x, true, layout)).join('');
+  const vol = arr(r.volunteering).map((x) => entry(x.title, x.company, x, true, layout)).join('');
+  const edu = arr(r.education).map((x) => entry(x.qualification, x.school, x, false, layout)).join('');
   const awards = bulletList(r.awards);
   const skills = textList(r.skills);
   const certs = lineList(r.certifications);
@@ -319,7 +458,10 @@ export function resumeMarkup(r, tplOverride) {
     langs.length ? section('Languages', twoCol ? bullets(langs) : `<p>${langs.map(esc).join(', ')}</p>`) : '',
     r.references && r.references.trim() ? section('References', `<p class="rs-text">${esc(r.references.trim())}</p>`) : '',
   ];
-  const head = `<header class="rs-head"><h1>${esc(r.fullName || 'Your name')}</h1>${r.role ? `<p class="rs-role">${esc(r.role)}</p>` : ''}${contact ? `<p class="rs-contact">${contact}</p>` : ''}</header>`;
+  const kicker = layout.kicker ? `<p class="rs-kicker">${esc(layout.kicker)}</p>` : '';
+  const head = `<header class="rs-head">${kicker}<h1>${esc(r.fullName || 'Your name')}</h1>${r.role ? `<p class="rs-role">${esc(r.role)}</p>` : ''}${contact ? `<p class="rs-contact">${contact}</p>` : ''}</header>`;
+  // Scholar (an academic CV) moves Education up to follow the summary.
+  if (layout.educationFirst && side[0]) main.splice(r.summary ? 1 : 0, 0, side.shift());
   // Two Column keeps the main column first in the page (reading order) and places the sidebar on the left with CSS.
   const body = twoCol
     ? `<div class="rs-cols"><div class="rs-main">${main.join('')}</div><aside class="rs-side">${side.join('')}</aside></div>`
@@ -351,8 +493,9 @@ export function resumeText(r) {
 function printSheet(r) {
   const host = document.getElementById('resumePrint');
   if (!host) return;
-  host.innerHTML = resumeMarkup(r);
   document.body.classList.add('printing-resume');
+  // Print the same pages as the preview. Each page ends with a page break (see the print CSS).
+  renderPages(host, resumeMarkup(r), { fit: false, minWidth: 0 });
   let cleaned = false;
   const cleanup = () => {
     if (cleaned) return;
@@ -437,6 +580,7 @@ function previewTemplate(id) {
     title: `${t.label} template`, size: 'lg',
     body: `<div class="rt-preview-info"><p>${esc(t.desc)}</p><p class="small muted">Template ${i + 1} of ${TEMPLATES.length}. Sample content: your own details replace it, and you can change template at any time.</p></div>
       <div class="resume-preview" data-template-preview="${t.value}">${resumeMarkup(SAMPLE, t.value)}</div>`,
+    onMount: (dlg) => renderPages(dlg.querySelector('.resume-preview'), resumeMarkup(SAMPLE, t.value)),
     footer: `<button class="btn" data-action="previewTemplate" data-template="${prev.value}" aria-label="Previous template: ${esc(prev.label)}">${icon('left', 16)} ${esc(prev.label)}</button>
       <button class="btn" data-action="previewTemplate" data-template="${next.value}" aria-label="Next template: ${esc(next.label)}">${esc(next.label)} ${icon('right', 16)}</button>
       <span class="spacer"></span><button class="btn btn-primary" data-action="newResume" data-template="${t.value}">${icon('plus', 16)} Use ${esc(t.label)}</button>`,
@@ -492,19 +636,12 @@ function draftResume(form, base) {
   };
 }
 
-function pageCountOf(sheet) {
-  const width = sheet.offsetWidth;
-  if (!width) return 1;
-  return Math.max(1, Math.ceil((sheet.scrollHeight - 2) / (width * (297 / 210))));
-}
-
 function refreshEditorPreview(form, base) {
   const rec = draftResume(form, base);
   const host = form.querySelector('#resumeLive');
   if (!host) return rec;
-  host.innerHTML = resumeMarkup(rec);
-  const sheet = host.querySelector('.resume-sheet');
-  const pages = pageCountOf(sheet);
+  // The live frame is a scaled-down A4 width, so pages are laid out at full size and not zoomed.
+  const pages = renderPages(host, resumeMarkup(rec), { fit: false, minWidth: 0 }) || estimatePages(host.querySelector('.resume-sheet'));
   const fit = form.querySelector('#resumeFit');
   if (fit) {
     const two = tplId(rec.template) === 'twocolumn';
@@ -640,6 +777,7 @@ function previewResume(r) {
     title: r.name, size: 'lg',
     body: `<div class="rt-switch"><label for="previewTpl">Template</label><select id="previewTpl" data-change="switchResumeTemplate" data-id="${r.id}">${opts(TEMPLATES, tpl)}</select><span class="muted small">Changing the template keeps all your content and saves straight away.</span></div>
       <div class="resume-preview">${resumeMarkup(r)}</div>`,
+    onMount: (dlg) => renderPages(dlg.querySelector('.resume-preview'), resumeMarkup(r)),
     footer: `<button class="btn" data-action="editResume" data-id="${r.id}">${icon('edit', 16)} Edit</button><span class="spacer"></span><button class="btn" data-action="downloadResumeText" data-id="${r.id}" title="Plain text for pasting into online application forms">${icon('download', 16)} Plain text</button><button class="btn" data-action="downloadResume" data-id="${r.id}" title="HTML copy of this resume">${icon('download', 16)} HTML</button><button class="btn" data-action="downloadResumeWord" data-id="${r.id}" title="Download a Word document (.docx)">${icon('download', 16)} Download Word</button><button class="btn btn-primary" data-action="printResume" data-id="${r.id}" title="Save this designed resume as a PDF">${icon('download', 16)} Download PDF</button>`,
   });
 }
@@ -680,7 +818,7 @@ changes.switchResumeTemplate = async (el) => {
   if (template === r.template) return;
   const saved = await save('resumes', { ...r, template }, { silent: true });
   const host = document.querySelector('#modal .resume-preview');
-  if (host) host.innerHTML = resumeMarkup(saved || { ...r, template });
+  if (host) renderPages(host, resumeMarkup(saved || { ...r, template }));
   rerender();
   toast(`Template changed to ${templateName(template)}.`);
 };
