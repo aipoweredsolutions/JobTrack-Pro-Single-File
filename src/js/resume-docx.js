@@ -10,6 +10,15 @@ const FONTS = {
   executive: ['Garamond', 23, true, 'rule'],
   minimal: ['Arial', 20, false, 'plain'],
   compact: ['Arial', 18, false, 'rule'],
+  heritage: ['Palatino Linotype', 21, true, 'rule'],
+  boardroom: ['Arial', 21, false, 'rule'],
+  timeline: ['Arial', 21, false, 'plain'],
+  technical: ['Consolas', 19, false, 'rule'],
+  clean: ['Arial', 21, false, 'shade'],
+  plain: ['Arial', 21, false, 'plain'],
+  scholar: ['Garamond', 24, true, 'rule-centre'],
+  formal: ['Baskerville Old Face', 21, true, 'rule-centre'],
+  refined: ['Arial', 21, false, 'rule'],
   // Word files from Two Column are one column on purpose: easier to edit and safer for ATS software.
   twocolumn: ['Arial', 21, false, 'rule'],
 };
@@ -55,15 +64,19 @@ function documentXml(model) {
 
 function stylesXml(template, accentHex) {
   const [font, size, centred, look] = FONTS[template] || FONTS.modern;
-  const accent = template === 'minimal' ? '111111' : accentHex;
+  const mono = ['minimal', 'plain', 'scholar'].includes(template);
+  const accent = mono ? '111111' : accentHex;
   const centre = centred ? '<w:jc w:val="center"/>' : '';
   const h1Border = look === 'rule' || look === 'rule-centre' ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="${look === 'rule' ? 'C9CCD6' : accent}"/></w:pBdr>` : '';
   const h1Shade = look === 'shade' ? `<w:pBdr><w:left w:val="single" w:sz="24" w:space="4" w:color="${accent}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="F1F3F8"/>` : '';
   const h1Jc = look === 'rule-centre' ? '<w:jc w:val="center"/>' : '';
   const h1Caps = look === 'shade' ? '' : '<w:caps/>';
-  const titleCaps = template === 'executive' ? '<w:caps/>' : '';
-  const titleSpacing = template === 'executive' ? '<w:spacing w:val="40"/>' : '';
-  const titleColour = template === 'minimal' || template === 'classic' ? '111111' : accent;
+  const capsName = ['executive', 'heritage', 'formal'].includes(template);
+  const titleCaps = capsName ? '<w:caps/>' : '';
+  const titleSpacing = capsName ? '<w:spacing w:val="40"/>' : '';
+  // The newer templates print the name in black and keep the accent for rules and headings.
+  const blackName = ['minimal', 'classic', 'heritage', 'boardroom', 'timeline', 'technical', 'clean', 'plain', 'scholar', 'formal', 'refined'];
+  const titleColour = blackName.includes(template) ? '111111' : accent;
   const compact = template === 'compact';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
